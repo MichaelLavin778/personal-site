@@ -45,7 +45,7 @@ export const downloadPublicS3File = async (bucket: string, key: string, filename
 		a.remove();
 		return true;
 	} catch (err) {
-		throw Error(`Error triggering download: ${(err as Error).message}`);
+		throw new Error(`Error triggering download: ${(err as Error).message}`, { cause: err });
 	} finally {
 		// release the object URL after a short delay to ensure download started
 		setTimeout(() => URL.revokeObjectURL(url), 10_000);

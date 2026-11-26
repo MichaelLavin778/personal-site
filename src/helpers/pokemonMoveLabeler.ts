@@ -2,7 +2,7 @@ import { toTitleCase } from "./common";
 
 
 const moveIdToLabel = (name: string) => {
-    let nameLabel = "";
+    let nameLabel: string;
 
     switch (name) {
         case 'double-edge':

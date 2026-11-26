@@ -25,28 +25,27 @@
     "@mui/x-data-grid": "^8.28.7",
     "@reduxjs/toolkit": "^2.12.0",
     "p-limit": "^7.3.0",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "react-redux": "^9.3.0",
-    "react-router-dom": "^7.15.1"
+    "react-router-dom": "^7.15.1",
+    "redux": "^5.0.1"
   },
   "devDependencies": {
-    "@eslint/js": "^9.39.4",
+    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.60.0",
     "@types/node": "^24.12.4",
-    "@types/react": "^18.3.29",
-    "@types/react-dom": "^18.3.5",
-    "@types/react-router-dom": "^5.3.3",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^5.2.0",
-    "babel-plugin-react-compiler": "^19.1.0-rc.3",
     "cross-env": "^10.1.0",
-    "eslint": "^9.39.4",
-    "eslint-plugin-react-hooks": "^5.2.0",
+    "eslint": "^10.15.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.4.22",
     "globals": "^16.4.0",
     "jiti": "^2.7.0",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.59.4",
-    "vite": "^7.3.3"
+    "vite": "^8.4.0"
   }
 }
