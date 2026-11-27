@@ -1,20 +1,26 @@
 import { Box, Grid, Tab, Tabs, Typography } from "@mui/material";
-import { useRef, useState } from "react";
+import { type Dispatch, type SetStateAction, useRef } from "react";
 import { toTitleCase } from "../../helpers/common";
 import { useElementRect } from "../../hooks/useElementRect";
+import type { Pokemon } from "../../model/Pokemon";
 import type { PokemonVariant } from "../../model/PokemonVariant";
 import FullPaper from "../FullPaper";
 import BattleInfo from "./BattleInfo";
 import Cries from "./Cries";
+import EvolutionLine from "./EvolutionLine";
 import PokemonSprites from "./PokemonSprites";
 
 type PokemonProps = {
     pokemon: PokemonVariant;
+    species: Pokemon | undefined;
+    onSelectPokemon: Dispatch<string>;
+    selectedTab: PokemonDetailsTab;
+    onSelectTab: Dispatch<SetStateAction<PokemonDetailsTab>>;
 }
 
-type PokemonDetailsTab = 'battle' | 'description';
+export type PokemonDetailsTab = 'battle' | 'description';
 
-const PokemonDetails = ({ pokemon }: PokemonProps) => {
+const PokemonDetails = ({ pokemon, species, onSelectPokemon, selectedTab, onSelectTab }: PokemonProps) => {
     // purpose of tracking this is to make right col the same height as the left
     const leftColRef = useRef<HTMLDivElement>(null);
     const leftColumnRect = useElementRect(leftColRef);
@@ -25,7 +31,6 @@ const PokemonDetails = ({ pokemon }: PokemonProps) => {
     // const selectedGenerationValue = generations.some((generation) => generation.id === selectedGenerationId)
     //     ? selectedGenerationId
     //     : '';
-    const [selectedTab, setSelectedTab] = useState<PokemonDetailsTab>('battle');
 
     // hide until pokemon is loaded
     if (!pokemon) return null;
@@ -53,7 +58,7 @@ const PokemonDetails = ({ pokemon }: PokemonProps) => {
                     <Tabs
                         aria-label="Pokemon details"
                         centered
-                        onChange={(_event, tab: PokemonDetailsTab) => setSelectedTab(tab)}
+                        onChange={(_event, tab: PokemonDetailsTab) => onSelectTab(tab)}
                         value={selectedTab}
                         sx={{
                             minWidth: 0,
@@ -156,8 +161,18 @@ const PokemonDetails = ({ pokemon }: PokemonProps) => {
                         <Grid size={{ md: 12, lg: 6 }}>
                             <FullPaper sx={{ minHeight: { lg: leftColumnRect.height || 'auto' } }}>
                                 <Grid container={true} spacing={1}>
-                                    {/* Hold items */}
+                                    {/* Evolution line */}
                                     <Grid size={12}>
+                                        <EvolutionLine
+                                            key={species?.evolution_chain?.url ?? species?.name}
+                                            chainUrl={species?.evolution_chain?.url}
+                                            currentSpecies={species?.name}
+                                            onSelectPokemon={onSelectPokemon}
+                                        />
+                                    </Grid>
+
+                                    {/* Held items */}
+                                    <Grid size={4}>
                                         <>
                                             <Box>
                                                 <Typography component="span" variant="caption" color="textSecondary">Held Items</Typography>

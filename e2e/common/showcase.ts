@@ -50,6 +50,9 @@ const pokemonNames = [
     'arbok',
     'pikachu',
     'raichu',
+    'eevee',
+    'vaporeon',
+    'jolteon',
 ];
 
 const pokemonTypeNames = [
@@ -210,8 +213,16 @@ const pokemonVariantsByName = new Map(
     pokemonNames.map((name, index) => [name, makePokemonVariant(name, index)])
 );
 
+const evolutionChainId = (name: string) => {
+    if (['bulbasaur', 'ivysaur', 'venusaur'].includes(name)) return '1';
+    if (['pikachu', 'raichu'].includes(name)) return '2';
+    if (['eevee', 'vaporeon', 'jolteon'].includes(name)) return '3';
+    return name;
+};
+
 const makePokemonSpecies = (name: string, index: number) => ({
     ...apiItem('pokemon-species', name),
+    evolution_chain: { url: `${API_ROOT}/evolution-chain/${evolutionChainId(name)}/` },
     gender_rate: 4,
     id: index + 1,
     varieties: [{
@@ -223,6 +234,24 @@ const makePokemonSpecies = (name: string, index: number) => ({
 const pokemonSpeciesByName = new Map(
     pokemonNames.map((name, index) => [name, makePokemonSpecies(name, index)])
 );
+
+const evolutionLink = (name: string, evolvesTo: object[] = [], details: object[] = []) => ({
+    species: { name, url: `${API_ROOT}/pokemon-species/${pokemonNames.indexOf(name) + 1}/` },
+    evolves_to: evolvesTo,
+    evolution_details: details,
+});
+const levelEvolution = (level: number) => ({ trigger: apiItem('evolution-trigger', 'level-up'), min_level: level });
+const itemEvolution = (item: string) => ({ trigger: apiItem('evolution-trigger', 'use-item'), item: apiItem('item', item) });
+const evolutionChains: Record<string, object> = {
+    '1': evolutionLink('bulbasaur', [
+        evolutionLink('ivysaur', [evolutionLink('venusaur', [], [levelEvolution(32)])], [levelEvolution(16)]),
+    ]),
+    '2': evolutionLink('pikachu', [evolutionLink('raichu', [], [itemEvolution('thunder-stone')])]),
+    '3': evolutionLink('eevee', [
+        evolutionLink('vaporeon', [], [itemEvolution('water-stone')]),
+        evolutionLink('jolteon', [], [itemEvolution('thunder-stone')]),
+    ]),
+};
 
 const makeMove = (move: MoveFixture, index: number) => ({
     accuracy: move.damageClass === 'status' ? null : 100,
@@ -312,6 +341,14 @@ export const mockShowcaseApi = async (page: Page) => {
         const pokemonSpeciesName = getResourceName(pathname, 'pokemon-species');
         if (pokemonSpeciesName && pokemonSpeciesByName.has(pokemonSpeciesName)) {
             await route.fulfill({ json: pokemonSpeciesByName.get(pokemonSpeciesName)! });
+            return;
+        }
+
+        const chainId = getResourceName(pathname, 'evolution-chain');
+        if (chainId) {
+            const chain = evolutionChains[chainId] ??
+                (pokemonNames.includes(chainId) ? evolutionLink(chainId) : undefined);
+            await route.fulfill(chain ? { json: { chain } } : { json: {}, status: 404 });
             return;
         }
 

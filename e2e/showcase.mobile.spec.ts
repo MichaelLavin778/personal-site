@@ -98,6 +98,19 @@ test('mobile showcase stacks navigation and keeps moves controls within the view
     await expect(grid.getByLabel('Open move info for Swords Dance')).toBeVisible();
 });
 
+test('mobile evolution paths fit the viewport and navigate', async ({ page }) => {
+    await openMockedShowcase(page, { pokemon: 'vaporeon' });
+    await page.getByRole('tab', { name: 'Description' }).click();
+    const line = page.getByRole('region', { name: 'Evolution line' });
+    const jolteon = line.getByRole('button', { name: 'Jolteon' });
+    await expect(jolteon).toBeVisible();
+    await expectWithinViewport(line);
+    await expectWithinViewport(jolteon);
+    await jolteon.click();
+    await expectSearchParam(page, 'pokemon', 'jolteon');
+    await expect(line.getByRole('button', { name: 'Jolteon (current Pokémon)' })).toBeVisible();
+});
+
 test('mobile move modal fits the viewport and supports touch swipe navigation', async ({ page }) => {
     await openMockedShowcase(page);
     await waitForMoveRows(page);

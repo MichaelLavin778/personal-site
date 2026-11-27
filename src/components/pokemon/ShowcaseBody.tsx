@@ -11,7 +11,7 @@ import { useViewportSize } from "../../hooks/useViewportSize";
 import { headerFooterPaddingPx } from "../../model/common";
 import { loadAllPokemonMoves } from "../../state/pokemonMovesSlice";
 import { getDefaultPokemonVariant, getNextPokemon, getPokemon, getPokemonList, getPreviousPokemon, loadPokemon, loadPokemonVariant } from "../../state/pokemonSlice";
-import PokemonDetails from "./PokemonDetails";
+import PokemonDetails, { type PokemonDetailsTab } from "./PokemonDetails";
 import PokemonNavigationButton from "./PokemonNavigationButton";
 import ShowcaseContainer from "./ShowcaseContainer";
 
@@ -24,6 +24,7 @@ const ShowcaseBody = () => {
 	const [currentPokemonName, setCurrentPokemonName] = useState<string>(
 		() => getPokemonNameFromSearch(location.search)
 	);
+	const [selectedTab, setSelectedTab] = useState<PokemonDetailsTab>('battle');
 
 	const currentPokemon = useAppSelector((state) => getPokemon(state, currentPokemonName));
 	const currentPokemonVariant = useAppSelector((state) => getDefaultPokemonVariant(state, currentPokemonName));
@@ -211,7 +212,13 @@ const ShowcaseBody = () => {
 							</Box>
 						</Box>
 						{currentPokemonVariantId && currentPokemonVariant && (
-							<PokemonDetails pokemon={currentPokemonVariant} />
+							<PokemonDetails
+								pokemon={currentPokemonVariant}
+								species={currentPokemon}
+								onSelectPokemon={selectPokemonName}
+								selectedTab={selectedTab}
+								onSelectTab={setSelectedTab}
+							/>
 						)}
 					</Box>
 				</ShowcaseBottomContext.Provider>
