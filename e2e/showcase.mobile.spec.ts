@@ -114,6 +114,43 @@ test('mobile evolution paths fit the viewport and navigate', async ({ page }) =>
     await expect(line.getByRole('button', { name: 'Jolteon (current Pokémon)' })).toBeVisible();
 });
 
+test('mobile evolution alternatives have separate rows within the viewport', async ({ page }) => {
+    await openMockedShowcase(page, { pokemon: 'vaporeon' });
+    const species = (name: string) => ({ name, url: `https://pokeapi.co/api/v2/pokemon-species/${name}/` });
+    await page.route('https://pokeapi.co/api/v2/evolution-chain/3/', async (route) => {
+        await route.fulfill({ json: { chain: {
+            species: species('eevee'),
+            evolution_details: [],
+            evolves_to: [{
+                species: species('vaporeon'),
+                evolution_details: [
+                    { trigger: species('level-up'), location: species('eterna-forest') },
+                    { trigger: species('use-item'), item: species('leaf-stone') },
+                ],
+                evolves_to: [],
+            }],
+        } } });
+    });
+    await page.getByRole('tab', { name: 'Description' }).click();
+    const line = page.getByRole('region', { name: 'Evolution line' });
+    const row = line.getByText('Use Leaf Stone', { exact: true }).locator('xpath=../..');
+    await expect(row.getByRole('button', { name: 'Eevee' })).toBeVisible();
+    await expect(row.getByRole('button', { name: 'Vaporeon (current Pokémon)' })).toBeVisible();
+    await expectWithinViewport(row);
+    await expect(line.getByText('OR', { exact: true })).toHaveCount(0);
+});
+
+test('mobile three-stage evolution keeps each Pokémon within the viewport', async ({ page }) => {
+    await openMockedShowcase(page, { pokemon: 'ivysaur' });
+    await page.getByRole('tab', { name: 'Description' }).click();
+    const line = page.getByRole('region', { name: 'Evolution line' });
+    for (const name of ['Bulbasaur', 'Ivysaur (current Pokémon)', 'Venusaur']) {
+        const pokemon = line.getByRole('button', { name, exact: true });
+        await expect(pokemon).toBeVisible();
+        await expectWithinViewport(pokemon);
+    }
+});
+
 test('mobile move modal fits the viewport and supports touch swipe navigation', async ({ page }) => {
     await openMockedShowcase(page);
     await waitForMoveRows(page);

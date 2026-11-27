@@ -60,6 +60,27 @@ const getPaths = (link: EvolutionLink): EvolutionLink[][] =>
         ? link.evolves_to.flatMap((next) => getPaths(next).map((path) => [link, ...path]))
         : [[link]];
 
+type EvolutionStep = { link: EvolutionLink; description?: string };
+
+const getDescriptions = (link: EvolutionLink) => [...new Set(link.evolution_details.map(describeEvolution))];
+
+const getAlternativeRows = (link: EvolutionLink): EvolutionStep[][] =>
+    link.evolves_to.flatMap((next) => [
+        ...getDescriptions(next).slice(1).map((description) => [
+            { link },
+            { link: next, description },
+        ]),
+        ...getAlternativeRows(next),
+    ]);
+
+const getEvolutionRows = (chain: EvolutionLink): EvolutionStep[][] => [
+    ...getPaths(chain).map((path) => path.map((link, index) => ({
+        link,
+        description: index > 0 ? getDescriptions(link)[0] : undefined,
+    }))),
+    ...getAlternativeRows(chain),
+];
+
 const isEvolutionLink = (value: unknown): value is EvolutionLink => {
     if (!value || typeof value !== 'object' || !('species' in value) ||
         !('evolution_details' in value) || !('evolves_to' in value)) return false;
@@ -116,18 +137,17 @@ const EvolutionLine = ({ chainUrl, currentSpecies, onSelectPokemon }: Props) => 
                     {chain.evolves_to.length === 0 && (
                         <Typography variant="body2" color="text.secondary">This Pokémon does not evolve.</Typography>
                     )}
-                    {getPaths(chain).map((path) => (
-                        <Box key={path.map((link) => link.species.name).join('/')} sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 0.5 }}>
-                            {path.map((link, index) => {
+                    {getEvolutionRows(chain).map((row) => (
+                        <Box key={JSON.stringify(row.map(({ link, description }) => [link.species.name, description]))} sx={{ display: 'flex', width: '100%', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-around', gap: 0.5 }}>
+                            {row.map(({ link, description }, index) => {
                                 const id = link.species.url.match(/\/(\d+)\/?$/)?.[1];
                                 const isCurrent = link.species.name === currentSpecies;
-                                const descriptions = [...new Set(link.evolution_details.map(describeEvolution))];
                                 return (
                                     <Fragment key={link.species.name}>
                                         {index > 0 && (
-                                            <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', maxWidth: 140, textAlign: 'center' }}>
+                                            <Box sx={{ display: 'flex', flex: '1 1 0', minWidth: 0, flexDirection: 'column', alignItems: 'center', textAlign: 'center', overflowWrap: 'anywhere' }}>
                                                 <ArrowForwardIcon fontSize="small" color="action" aria-hidden="true" />
-                                                {(descriptions.length ? descriptions.join('\nOR\n') : 'Evolution requirements unavailable')
+                                                {(description ?? 'Evolution requirements unavailable')
                                                     .split('\n')
                                                     .map((condition, conditionIndex) => (
                                                         <Typography
@@ -140,15 +160,17 @@ const EvolutionLine = ({ chainUrl, currentSpecies, onSelectPokemon }: Props) => 
                                                     ))}
                                             </Box>
                                         )}
-                                        <ButtonBase
-                                            onClick={() => onSelectPokemon(link.species.name)}
-                                            aria-label={`${getPokemonLabel(link.species.name)}${isCurrent ? ' (current Pokémon)' : ''}`}
-                                            aria-current={isCurrent ? 'true' : undefined}
-                                            sx={{ display: 'flex', flexDirection: 'column', border: 1, borderColor: isCurrent ? 'primary.main' : 'divider', borderRadius: 2, p: 0.5, minWidth: 88, bgcolor: isCurrent ? 'action.selected' : 'transparent' }}
-                                        >
-                                            {id && <Box component="img" src={`https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${id}.png`} alt="" width={72} height={72} sx={{ objectFit: 'contain' }} />}
-                                            <Typography variant="body2">{getPokemonLabel(link.species.name)}</Typography>
-                                        </ButtonBase>
+                                        <Box sx={{ display: 'flex', flex: '1 1 0', minWidth: 0, justifyContent: 'center' }}>
+                                            <ButtonBase
+                                                onClick={() => onSelectPokemon(link.species.name)}
+                                                aria-label={`${getPokemonLabel(link.species.name)}${isCurrent ? ' (current Pokémon)' : ''}`}
+                                                aria-current={isCurrent ? 'true' : undefined}
+                                                sx={{ display: 'flex', flexDirection: 'column', width: '100%', maxWidth: 88, border: 1, borderColor: isCurrent ? 'primary.main' : 'divider', borderRadius: 2, p: 0.5, bgcolor: isCurrent ? 'action.selected' : 'transparent' }}
+                                            >
+                                                {id && <Box component="img" src={`https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${id}.png`} alt="" width={72} height={72} sx={{ maxWidth: '100%', objectFit: 'contain' }} />}
+                                                <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>{getPokemonLabel(link.species.name)}</Typography>
+                                            </ButtonBase>
+                                        </Box>
                                     </Fragment>
                                 );
                             })}
