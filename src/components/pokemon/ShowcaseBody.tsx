@@ -9,6 +9,7 @@ import { useAppDispatch, useAppSelector } from "../../hooks/hooks";
 import { useElementRect } from "../../hooks/useElementRect";
 import { useViewportSize } from "../../hooks/useViewportSize";
 import { headerFooterPaddingPx } from "../../model/common";
+import type { Pokemon } from "../../model/Pokemon";
 import { loadAllPokemonMoves } from "../../state/pokemonMovesSlice";
 import { getDefaultPokemonVariant, getNextPokemon, getPokemon, getPokemonList, getPreviousPokemon, loadPokemon, loadPokemonVariant } from "../../state/pokemonSlice";
 import PokemonDetails, { type PokemonDetailsTab } from "./PokemonDetails";
@@ -154,7 +155,7 @@ const ShowcaseBody = () => {
 								/>
 							</Box>
 							<Box sx={{ gridArea: 'selector', display: 'flex', gap: 1, minWidth: 0 }}>
-								<Autocomplete
+								<Autocomplete<Pokemon, false, boolean, false>
 									options={pokemonList}
 									clearOnBlur={true}
 									getOptionLabel={(option) => {
@@ -177,7 +178,7 @@ const ShowcaseBody = () => {
 											}}
 										/>
 									)}
-									value={currentPokemon ?? undefined}
+									value={currentPokemon ?? null}
 									disableClearable={true}
 									onChange={(_event, value) => {
 										const name = typeof value === 'string' ? value : value?.name;
@@ -195,15 +196,14 @@ const ShowcaseBody = () => {
 								/>
 							</Box>
 						</Box>
-						{currentPokemonVariantId && currentPokemonVariant && (
-							<PokemonDetails
-								pokemon={currentPokemonVariant}
-								species={currentPokemon}
-								onSelectPokemon={selectPokemonName}
-								selectedTab={selectedTab}
-								onSelectTab={selectTab}
-							/>
-						)}
+						<PokemonDetails
+							pokemon={currentPokemonVariantId ? currentPokemonVariant : undefined}
+							pokemonName={currentPokemonName}
+							species={currentPokemon}
+							onSelectPokemon={selectPokemonName}
+							selectedTab={selectedTab}
+							onSelectTab={selectTab}
+						/>
 					</Box>
 				</ShowcaseBottomContext.Provider>
 			</Paper>

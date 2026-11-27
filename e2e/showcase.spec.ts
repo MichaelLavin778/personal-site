@@ -62,6 +62,104 @@ test('showcase page renders core UX controls and details', async ({ page }) => {
     await verifyFooter(page);
 });
 
+test('shows tabs and card placeholders while the initial Pokemon list loads', async ({ page }) => {
+    await mockShowcaseApi(page);
+    let releaseList = () => {};
+    const listReady = new Promise<void>((resolve) => { releaseList = resolve; });
+    await page.route('https://pokeapi.co/api/v2/pokemon-species?*', async (route) => {
+        await listReady;
+        await route.fallback();
+    });
+
+    try {
+        await page.goto('/showcase?pokemon=bulbasaur');
+        const battle = page.getByRole('tabpanel', { name: 'Battle' });
+        await expect(battle).toHaveAttribute('aria-busy', 'true');
+        for (const label of ['Type', 'Abilities', 'Stats', 'Moves'])
+            await expect(battle.getByText(label, { exact: true })).toBeVisible();
+        await expect(battle.locator('.MuiPaper-root')).toHaveCount(2);
+        await page.getByRole('tab', { name: 'Description' }).click();
+        const description = page.getByRole('tabpanel', { name: 'Description' });
+        await expect(description).toHaveAttribute('aria-busy', 'true');
+        for (const label of ['Height', 'Base Experience', 'Egg Groups', 'Evolution line'])
+            await expect(description.getByText(label, { exact: true })).toBeVisible();
+        await expect(description.locator('.MuiPaper-root')).toHaveCount(4);
+    } finally {
+        releaseList();
+    }
+
+    await expect(page.getByRole('tabpanel', { name: 'Description' })).toHaveAttribute('aria-busy', 'false');
+    await expect(page.getByRole('region', { name: 'Evolution line' }).getByRole('button', { name: 'Bulbasaur (current Pokémon)' })).toBeVisible();
+});
+
+test('keeps moves and stats controls visible while Pokemon data loads', async ({ page }) => {
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await mockShowcaseApi(page);
+    let releaseVariant = () => {};
+    const variantReady = new Promise<void>((resolve) => { releaseVariant = resolve; });
+    await page.route('https://pokeapi.co/api/v2/pokemon/bulbasaur/', async (route) => {
+        await variantReady;
+        await route.fallback();
+    });
+
+    try {
+        await page.goto('/showcase?pokemon=bulbasaur');
+        const battle = page.getByRole('tabpanel', { name: 'Battle' });
+        await expect(battle).toHaveAttribute('aria-busy', 'true');
+        for (const label of ['Level', 'TM', 'Egg', 'Tutor'])
+            await expect(battle.getByRole('button', { name: label, exact: true })).toBeVisible();
+        const grid = getMovesGrid(page);
+        for (const label of ['Lv.', 'Move', 'Type', 'Cat.', 'Power', 'Acc.'])
+            await expect(grid.getByText(label, { exact: true })).toBeVisible();
+        await expect(battle.getByRole('button', { name: 'Go to previous page' })).toBeVisible();
+        await expect(battle.getByRole('button', { name: 'Go to next page' })).toBeVisible();
+        await expect(battle.getByText('Loading...', { exact: true })).toBeVisible();
+        for (const label of ['Base', 'Min', 'Max'])
+            await expect(battle.getByRole('button', { name: `series ${label}` })).toBeVisible();
+        await expect(battle.locator('code')).toContainText('HP -');
+        await expect(battle.locator('.MuiRadarChart-gridDivider').first()).toBeVisible();
+        await battle.getByRole('button', { name: 'series Max' }).click();
+        await battle.getByRole('button', { name: 'TM', exact: true }).click();
+    } finally {
+        releaseVariant();
+    }
+
+    await expect(page.getByRole('tabpanel', { name: 'Battle' })).toHaveAttribute('aria-busy', 'false');
+    await expect(page.getByRole('button', { name: 'series Max' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: 'TM', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(getMovesGrid(page).getByLabel('Open move info for Swords Dance')).toBeVisible();
+    await expect(page.getByRole('tabpanel', { name: 'Battle' }).locator('code')).not.toContainText('HP -');
+});
+
+test('keeps description cards visible while a newly selected Pokemon loads', async ({ page }) => {
+    await openMockedShowcase(page);
+    await page.getByRole('tab', { name: 'Description' }).click();
+    const description = page.getByRole('tabpanel', { name: 'Description' });
+    const experience = description.getByText('Base Experience', { exact: true })
+        .locator('xpath=../following-sibling::*');
+    await expect(experience).toHaveText('64');
+
+    let releaseVariant = () => {};
+    const variantReady = new Promise<void>((resolve) => { releaseVariant = resolve; });
+    await page.route('https://pokeapi.co/api/v2/pokemon/ivysaur/', async (route) => {
+        await variantReady;
+        await route.fallback();
+    });
+    try {
+        await page.getByRole('button', { name: 'Next Pokemon: Ivysaur' }).click();
+        await expect(description).toHaveAttribute('aria-busy', 'true');
+        await expect(page.getByRole('tab', { name: 'Description' })).toHaveAttribute('aria-selected', 'true');
+        for (const label of ['Height', 'Base Experience', 'Egg Groups', 'Evolution line'])
+            await expect(description.getByText(label, { exact: true })).toBeVisible();
+        await expect(experience.locator('.MuiSkeleton-root')).toBeVisible();
+        await expect(experience).not.toContainText('64');
+    } finally {
+        releaseVariant();
+    }
+    await expect(description).toHaveAttribute('aria-busy', 'false');
+    await expect(experience).toHaveText('65');
+});
+
 test('details tab is stored in the URL and survives reloads and Pokemon changes', async ({ page }) => {
     await openMockedShowcase(page, { pokemon: 'ivysaur', extra: 'keep' });
     await expect(page.getByRole('tab', { name: 'Battle' })).toHaveAttribute('aria-selected', 'true');
@@ -116,7 +214,7 @@ test('description displays EV yield and species training data', async ({ page })
     await expect(valueFor('EV Yield')).toHaveText('None');
 });
 
-test('description displays breeding data below a single evolution line on desktop', async ({ page }) => {
+test('description displays breeding data below training on desktop', async ({ page }) => {
     await page.setViewportSize({ width: 1600, height: 1000 });
     await openMockedShowcase(page);
     await page.getByRole('tab', { name: 'Description' }).click();
@@ -124,25 +222,34 @@ test('description displays breeding data below a single evolution line on deskto
     const valueFor = (label: string) => panel.getByText(label, { exact: true }).locator('xpath=../following-sibling::*');
     const breedingCard = panel.getByText('Egg Groups', { exact: true })
         .locator('xpath=ancestor::*[contains(@class, "MuiPaper-root")][1]');
-    const rightColumn = breedingCard.locator('xpath=..');
+    const leftColumn = breedingCard.locator('xpath=..');
     await expect(breedingCard.getByText('Gender Ratio', { exact: true })).toBeVisible();
     await expect(breedingCard.getByText('Egg Cycles', { exact: true })).toBeVisible();
     await expect(breedingCard.getByRole('region', { name: 'Evolution line' })).toHaveCount(0);
-    await expect(rightColumn.getByRole('region', { name: 'Evolution line' })).toBeVisible();
-    await expect(rightColumn.getByText('Base Experience', { exact: true })).toHaveCount(0);
+    await expect(leftColumn.getByRole('region', { name: 'Evolution line' })).toHaveCount(0);
+    await expect(leftColumn.getByText('Base Experience', { exact: true })).toBeVisible();
     await expect(breedingCard.locator('xpath=preceding-sibling::*[1]'))
-        .toContainText('Evolution line');
+        .toContainText('Base Experience');
     const evolutionCard = panel.getByRole('region', { name: 'Evolution line' })
         .locator('xpath=ancestor::*[contains(@class, "MuiPaper-root")][1]');
     await expect(evolutionCard).toBeVisible();
-    await expect(evolutionCard.locator('xpath=../*')).toHaveCount(2);
+    await expect(evolutionCard.locator('xpath=../*')).toHaveCount(1);
     await expect(valueFor('Egg Groups')).toHaveText('Monster, Grass');
     await expect(valueFor('Gender Ratio')).toHaveText('87.5% male, 12.5% female');
+    const maleRatio = valueFor('Gender Ratio').getByText('87.5% male', { exact: true });
+    const femaleRatio = valueFor('Gender Ratio').getByText('12.5% female', { exact: true });
+    await expect(maleRatio).toHaveCSS('color', 'rgb(21, 101, 192)');
+    await expect(femaleRatio).toHaveCSS('color', 'rgb(173, 20, 87)');
+    await page.getByLabel('light theme').click();
+    await expect(maleRatio).toHaveCSS('color', 'rgb(144, 202, 249)');
+    await expect(femaleRatio).toHaveCSS('color', 'rgb(244, 143, 177)');
+    await page.getByLabel('dark theme').click();
     await expect(valueFor('Egg Cycles')).toHaveText('20');
 
     await page.getByRole('button', { name: 'Next Pokemon: Ivysaur' }).click();
     await expect(valueFor('Egg Groups')).toHaveText('Undiscovered');
     await expect(valueFor('Gender Ratio')).toHaveText('Genderless');
+    await expect(valueFor('Gender Ratio').locator('span')).toHaveCount(0);
     await expect(valueFor('Egg Cycles')).toHaveText('0');
     await page.getByRole('button', { name: 'Next Pokemon: Venusaur' }).click();
     await expect(valueFor('Egg Groups')).toHaveText('-');
@@ -153,6 +260,7 @@ test('description displays breeding data below a single evolution line on deskto
     await expect(valueFor('Gender Ratio')).toHaveText('100% male, 0% female');
     await page.getByRole('button', { name: 'Next Pokemon: Arbok' }).click();
     await expect(valueFor('Gender Ratio')).toHaveText('-');
+    await expect(valueFor('Gender Ratio').locator('span')).toHaveCount(0);
 });
 
 test('direct tab links work and unknown tabs default to Battle', async ({ page }) => {

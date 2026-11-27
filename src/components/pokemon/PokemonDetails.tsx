@@ -1,5 +1,6 @@
-import { Box, Grid, Tab, Tabs, Typography, useMediaQuery, useTheme } from "@mui/material";
-import { type Dispatch, useState } from "react";
+import { Box, Grid, Skeleton, Tab, Tabs, Typography } from "@mui/material";
+import { blue, pink } from "@mui/material/colors";
+import { type Dispatch } from "react";
 import { toTitleCase } from "../../helpers/common";
 import type { Pokemon } from "../../model/Pokemon";
 import type { PokemonVariant } from "../../model/PokemonVariant";
@@ -10,7 +11,8 @@ import EvolutionLine from "./EvolutionLine";
 import PokemonSprites from "./PokemonSprites";
 
 type PokemonProps = {
-    pokemon: PokemonVariant;
+    pokemon: PokemonVariant | undefined;
+    pokemonName: string;
     species: Pokemon | undefined;
     onSelectPokemon: Dispatch<string>;
     selectedTab: PokemonDetailsTab;
@@ -33,13 +35,20 @@ const eggGroupLabels: Record<string, string> = {
 const getGenderRatio = (genderRate: number | null | undefined) => {
     if (genderRate === -1) return 'Genderless';
     if (genderRate === null || genderRate === undefined || !Number.isInteger(genderRate) || genderRate < 0 || genderRate > 8) return '-';
-    return `${(8 - genderRate) * 12.5}% male, ${genderRate * 12.5}% female`;
+    return (
+        <>
+            <Box component="span" sx={{ color: (theme) => theme.palette.mode === 'dark' ? blue[200] : blue[800] }}>
+                {(8 - genderRate) * 12.5}% male
+            </Box>
+            {', '}
+            <Box component="span" sx={{ color: (theme) => theme.palette.mode === 'dark' ? pink[200] : pink[800] }}>
+                {genderRate * 12.5}% female
+            </Box>
+        </>
+    );
 };
 
-const PokemonDetails = ({ pokemon, species, onSelectPokemon, selectedTab, onSelectTab }: PokemonProps) => {
-    const theme = useTheme();
-    const twoColumns = useMediaQuery(theme.breakpoints.up('lg'));
-    const [evolutionRows, setEvolutionRows] = useState<{ chainUrl: string; count: number | undefined }>();
+const PokemonDetails = ({ pokemon, pokemonName, species, onSelectPokemon, selectedTab, onSelectTab }: PokemonProps) => {
     // generation data
     // const generations = useAppSelector(getGenerations);
     // const [selectedGenerationId, setSelectedGenerationId] = useState<number>(generations.at(-1)?.id ?? 9);
@@ -47,49 +56,26 @@ const PokemonDetails = ({ pokemon, species, onSelectPokemon, selectedTab, onSele
     //     ? selectedGenerationId
     //     : '';
 
-    // hide until pokemon is loaded
-    if (!pokemon) return null;
-
-    const heldItemNames = (pokemon.held_items ?? [])
+    const speciesLoading = !species?.id;
+    const heldItemNames = (pokemon?.held_items ?? [])
         .map(({ item }) => toTitleCase(item.name.replace(/-/g, ' ')));
-    const evYield = pokemon.stats
+    const evYield = pokemon?.stats
         ?.filter(({ effort }) => effort > 0)
         .map(({ effort, stat }) =>
             `${effort} ${stat.name === 'hp' ? 'HP' : toTitleCase(stat.name.replace(/-/g, ' '))}`
         );
-    const evYieldText = pokemon.stats?.length ? evYield?.join(', ') || 'None' : '-';
+    const evYieldText = pokemon?.stats?.length ? evYield?.join(', ') || 'None' : '-';
     const eggGroups = species?.egg_groups?.map(({ name }) => eggGroupLabels[name] ?? toTitleCase(name.replace(/-/g, ' ')));
-    const breedingOnRight = twoColumns && !!species?.evolution_chain?.url &&
-        evolutionRows?.chainUrl === species.evolution_chain.url && evolutionRows.count === 1;
-    const breedingCard = (
-        <FullPaper sx={{ mt: 2 }}>
-            <Grid container={true} spacing={1}>
-                <Grid size={{ xs: 12, sm: 6 }}>
-                    <Box>
-                        <Typography component="span" variant="caption" color="textSecondary">Egg Groups</Typography>
-                    </Box>
-                    <Typography>{eggGroups?.join(', ') || '-'}</Typography>
-                </Grid>
-                <Grid size={{ xs: 12, sm: 6 }}>
-                    <Box>
-                        <Typography component="span" variant="caption" color="textSecondary">Gender Ratio</Typography>
-                    </Box>
-                    <Typography>{getGenderRatio(species?.gender_rate)}</Typography>
-                </Grid>
-                <Grid size={{ xs: 12, sm: 6 }}>
-                    <Box>
-                        <Typography component="span" variant="caption" color="textSecondary">Egg Cycles</Typography>
-                    </Box>
-                    <Typography>{species?.hatch_counter ?? '-'}</Typography>
-                </Grid>
-            </Grid>
-        </FullPaper>
-    );
-
+    const growthRate = species?.growth_rate ? toTitleCase(species.growth_rate.name.replace(/-/g, ' ')) : '-';
+    const heldItems = heldItemNames.length > 0 ? heldItemNames.join(', ') : '-';
     return (
         <Grid container={true} spacing={2} alignItems="flex-start">
             {/* Sprites */}
-            <PokemonSprites pokemon={pokemon} />
+            {pokemon ? <PokemonSprites pokemon={pokemon} /> : (
+                <Grid size={12} sx={{ minHeight: 104, '@media (max-width:447px)': { minHeight: 204 }, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+                    <Skeleton variant="rounded" width={160} height={96} />
+                </Grid>
+            )}
 
             {/* Tabs */}
             <Grid size={12}>
@@ -153,7 +139,7 @@ const PokemonDetails = ({ pokemon, species, onSelectPokemon, selectedTab, onSele
             </Grid>
 
             {/* Battle Info */}
-            {selectedTab === 'battle' && <BattleInfo pokemon={pokemon} />}
+            {selectedTab === 'battle' && <BattleInfo key={pokemonName} pokemon={pokemon} />}
 
             {/* Description */}
             <Grid
@@ -162,6 +148,7 @@ const PokemonDetails = ({ pokemon, species, onSelectPokemon, selectedTab, onSele
                 id="pokemon-details-panel-description"
                 role="tabpanel"
                 size={12}
+                aria-busy={!pokemon || speciesLoading}
             >
                 {selectedTab === 'description' && (
                     <Grid container={true} spacing={2} alignItems="flex-start">
@@ -175,7 +162,7 @@ const PokemonDetails = ({ pokemon, species, onSelectPokemon, selectedTab, onSele
                                             <Box>
                                                 <Typography component="span" variant="caption" color="textSecondary">Height</Typography>
                                             </Box>
-                                            <Typography>{pokemon.height ? pokemon.height / 10 : '-'} m</Typography>
+                                            <Typography>{pokemon ? `${pokemon.height ? pokemon.height / 10 : '-'} m` : <Skeleton width={60} />}</Typography>
                                         </>
                                     </Grid>
                                     {/* Weight */}
@@ -184,13 +171,18 @@ const PokemonDetails = ({ pokemon, species, onSelectPokemon, selectedTab, onSele
                                             <Box>
                                                 <Typography component="span" variant="caption" color="textSecondary">Weight</Typography>
                                             </Box>
-                                            <Typography>{pokemon.weight ? pokemon.weight / 10 : '-'} kg</Typography>
+                                            <Typography>{pokemon ? `${pokemon.weight ? pokemon.weight / 10 : '-'} kg` : <Skeleton width={60} />}</Typography>
                                         </>
                                     </Grid>
 
                                     {/* Cries */}
                                     <Grid size={12}>
-                                        <Cries cries={pokemon.cries} />
+                                        {pokemon ? <Cries cries={pokemon.cries} /> : (
+                                            <>
+                                                <Typography component="span" variant="caption" color="textSecondary">Cries</Typography>
+                                                <Skeleton variant="rounded" width={120} height={36} />
+                                            </>
+                                        )}
                                     </Grid>
                                 </Grid>
                             </FullPaper>
@@ -200,43 +192,68 @@ const PokemonDetails = ({ pokemon, species, onSelectPokemon, selectedTab, onSele
                                         <Box>
                                             <Typography component="span" variant="caption" color="textSecondary">Base Experience</Typography>
                                         </Box>
-                                        <Typography>{pokemon.base_experience ?? '-'}</Typography>
+                                        <Typography>{pokemon ? pokemon.base_experience ?? '-' : <Skeleton width={60} />}</Typography>
                                     </Grid>
                                     <Grid size={{ xs: 12, sm: 6 }}>
                                         <Box>
                                             <Typography component="span" variant="caption" color="textSecondary">EV Yield</Typography>
                                         </Box>
-                                        <Typography>{evYieldText}</Typography>
+                                        <Typography>{pokemon ? evYieldText : <Skeleton width={100} />}</Typography>
                                     </Grid>
                                     <Grid size={{ xs: 12, sm: 6 }}>
                                         <Box>
                                             <Typography component="span" variant="caption" color="textSecondary">Catch Rate</Typography>
                                         </Box>
-                                        <Typography>{species?.capture_rate ?? '-'}</Typography>
+                                        <Typography>{speciesLoading ? <Skeleton width={60} /> : species?.capture_rate ?? '-'}</Typography>
                                     </Grid>
                                     <Grid size={{ xs: 12, sm: 6 }}>
                                         <Box>
                                             <Typography component="span" variant="caption" color="textSecondary">Base Friendship</Typography>
                                         </Box>
-                                        <Typography>{species?.base_happiness ?? '-'}</Typography>
+                                        <Typography>{speciesLoading ? <Skeleton width={60} /> : species?.base_happiness ?? '-'}</Typography>
                                     </Grid>
                                     <Grid size={{ xs: 12, sm: 6 }}>
                                         <Box>
                                             <Typography component="span" variant="caption" color="textSecondary">Growth Rate</Typography>
                                         </Box>
                                         <Typography>
-                                            {species?.growth_rate ? toTitleCase(species.growth_rate.name.replace(/-/g, ' ')) : '-'}
+                                            {speciesLoading ? <Skeleton width={100} /> : growthRate}
                                         </Typography>
                                     </Grid>
                                     <Grid size={{ xs: 12, sm: 6 }}>
                                         <Box>
                                             <Typography component="span" variant="caption" color="textSecondary">Held Items</Typography>
                                         </Box>
-                                        <Typography>{heldItemNames.length > 0 ? heldItemNames.join(', ') : '-'}</Typography>
+                                        <Typography>{pokemon ? heldItems : <Skeleton width={100} />}</Typography>
                                     </Grid>
                                 </Grid>
                             </FullPaper>
-                            {!breedingOnRight && breedingCard}
+                            <FullPaper sx={{ mt: 2 }}>
+                                <Grid container={true} spacing={1}>
+                                    <Grid size={{ xs: 12, sm: 6 }}>
+                                        <Box>
+                                            <Typography component="span" variant="caption" color="textSecondary">Egg Groups</Typography>
+                                        </Box>
+                                        <Typography>{speciesLoading ? <Skeleton width={100} /> : eggGroups?.join(', ') || '-'}</Typography>
+                                    </Grid>
+                                    <Grid size={{ xs: 12, sm: 6 }}>
+                                        <Box>
+                                            <Typography component="span" variant="caption" color="textSecondary">Gender Ratio</Typography>
+                                        </Box>
+                                        <Typography>
+                                            {speciesLoading
+                                                ? <Skeleton width={120} />
+                                                : getGenderRatio(species?.gender_rate)}
+                                        </Typography>
+                                    </Grid>
+                                    <Grid size={{ xs: 12, sm: 6 }}>
+                                        <Box>
+                                            <Typography component="span" variant="caption" color="textSecondary">Egg Cycles</Typography>
+                                        </Box>
+                                        <Typography>{speciesLoading ? <Skeleton width={60} /> : species?.hatch_counter ?? '-'}</Typography>
+                                    </Grid>
+                                </Grid>
+                            </FullPaper>
                         </Grid>
 
                         {/* Right column */}
@@ -245,17 +262,20 @@ const PokemonDetails = ({ pokemon, species, onSelectPokemon, selectedTab, onSele
                                 <Grid container={true} spacing={1}>
                                     {/* Evolution line */}
                                     <Grid size={12}>
-                                        <EvolutionLine
+                                        {speciesLoading ? (
+                                            <Box component="section" aria-label="Evolution line" aria-busy="true">
+                                                <Typography component="h3" variant="caption" color="textSecondary">Evolution line</Typography>
+                                                <Skeleton variant="rounded" height={96} sx={{ mt: 1 }} />
+                                            </Box>
+                                        ) : <EvolutionLine
                                             key={species?.evolution_chain?.url ?? species?.name}
                                             chainUrl={species?.evolution_chain?.url}
                                             currentSpecies={species?.name}
                                             onSelectPokemon={onSelectPokemon}
-                                            onRowsChange={setEvolutionRows}
-                                        />
+                                        />}
                                     </Grid>
                                 </Grid>
                             </FullPaper>
-                            {breedingOnRight && breedingCard}
                         </Grid>
                     </Grid>
                 )}

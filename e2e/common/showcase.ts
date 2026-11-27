@@ -418,6 +418,7 @@ export const openMockedShowcase = async (
     );
     // await expect(getGenerationSelector(page)).toHaveText('9');
     await expect(page.getByText('Abilities', { exact: true })).toBeVisible();
+    await expect(page.getByRole('tabpanel', { name: 'Battle' })).toHaveAttribute('aria-busy', 'false');
 };
 
 export const expectSearchParam = async (

@@ -1,4 +1,4 @@
-import { CircularProgress, Typography } from "@mui/material";
+import { Typography } from "@mui/material";
 import { useEffect, useState } from "react";
 import ShowcaseBody from "../components/pokemon/ShowcaseBody";
 import ShowcaseContainer from "../components/pokemon/ShowcaseContainer";
@@ -16,7 +16,6 @@ const Showcase = () => {
 
     const pokemonLoaded = pokemonList.length > 0;
 	const generationsLoaded = generations.length > 0;
-	const loaded = pokemonLoaded && generationsLoaded;
 
     // load list of pokemon and each pokemon info
     useEffect(() => {
@@ -50,10 +49,6 @@ const Showcase = () => {
             </ShowcaseContainer>
         );
     }
-
-    // loading display
-    if (!loaded)
-        return <CircularProgress />
 
     return (
         <ShowcaseBody />

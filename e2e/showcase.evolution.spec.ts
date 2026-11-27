@@ -266,7 +266,7 @@ test('does not stretch a short evolution card to match the left column', async (
     expect(cardBox!.y + cardBox!.height - (lineBox!.y + lineBox!.height)).toBeCloseTo(16, 0);
 });
 
-test('moves the breeding card according to evolution rows and screen width', async ({ page }) => {
+test('keeps the breeding card below training across Pokemon and screen sizes', async ({ page }) => {
     await page.setViewportSize({ width: 1600, height: 1000 });
     await openMockedShowcase(page, { pokemon: 'ivysaur' });
     await page.getByRole('tab', { name: 'Description' }).click();
@@ -276,11 +276,11 @@ test('moves the breeding card according to evolution rows and screen width', asy
     const previousCard = breedingCard.locator('xpath=preceding-sibling::*[1]');
 
     await expect(line.getByRole('button', { name: 'Ivysaur (current Pokémon)' })).toBeVisible();
-    await expect(previousCard).toContainText('Evolution line');
+    await expect(previousCard).toContainText('Base Experience');
     await page.setViewportSize({ width: 800, height: 1000 });
     await expect(previousCard).toContainText('Base Experience');
     await page.setViewportSize({ width: 1600, height: 1000 });
-    await expect(previousCard).toContainText('Evolution line');
+    await expect(previousCard).toContainText('Base Experience');
 
     await getPokemonSelector(page).fill('vaporeon');
     await page.getByRole('option', { name: 'Vaporeon', exact: true }).click();
@@ -290,7 +290,7 @@ test('moves the breeding card according to evolution rows and screen width', asy
     await getPokemonSelector(page).fill('charmander');
     await page.getByRole('option', { name: 'Charmander', exact: true }).click();
     await expect(line.getByRole('button', { name: 'Charmander (current Pokémon)' })).toBeVisible();
-    await expect(previousCard).toContainText('Evolution line');
+    await expect(previousCard).toContainText('Base Experience');
 });
 
 test('switches to the selected species chain without showing the previous chain', async ({ page }) => {

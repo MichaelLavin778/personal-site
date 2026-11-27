@@ -9,7 +9,6 @@ type Props = {
     chainUrl: string | undefined;
     currentSpecies: string | undefined;
     onSelectPokemon: Dispatch<string>;
-    onRowsChange: Dispatch<{ chainUrl: string; count: number | undefined }>;
 };
 
 const label = (name: string) => toTitleCase(name.replaceAll('-', ' '));
@@ -91,7 +90,7 @@ const isEvolutionLink = (value: unknown): value is EvolutionLink => {
         Array.isArray(value.evolves_to) && value.evolves_to.every(isEvolutionLink);
 };
 
-const EvolutionLine = ({ chainUrl, currentSpecies, onSelectPokemon, onRowsChange }: Props) => {
+const EvolutionLine = ({ chainUrl, currentSpecies, onSelectPokemon }: Props) => {
     const [rows, setRows] = useState<EvolutionStep[][]>();
     const [error, setError] = useState<string>();
     const [attempt, setAttempt] = useState(0);
@@ -99,7 +98,6 @@ const EvolutionLine = ({ chainUrl, currentSpecies, onSelectPokemon, onRowsChange
     useEffect(() => {
         if (!chainUrl) return;
         const controller = new AbortController();
-        onRowsChange({ chainUrl, count: undefined });
         fetch(chainUrl, { signal: controller.signal })
             .then((response) => {
                 if (!response.ok) throw new Error(`Request failed (${response.status})`);
@@ -107,15 +105,13 @@ const EvolutionLine = ({ chainUrl, currentSpecies, onSelectPokemon, onRowsChange
             })
             .then((data: { chain: unknown }) => {
                 if (!isEvolutionLink(data.chain)) throw new Error('Invalid evolution chain');
-                const evolutionRows = getEvolutionRows(data.chain);
-                setRows(evolutionRows);
-                onRowsChange({ chainUrl, count: evolutionRows.length });
+                setRows(getEvolutionRows(data.chain));
             })
             .catch((err: unknown) => {
                 if (!controller.signal.aborted) setError(err instanceof Error ? err.message : String(err));
             });
         return () => controller.abort();
-    }, [chainUrl, attempt, onRowsChange]);
+    }, [chainUrl, attempt]);
 
     return (
         <Box component="section" aria-label="Evolution line">

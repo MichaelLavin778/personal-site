@@ -186,6 +186,7 @@ const computeMoveColumnWidths = (containerWidth: number): MoveColumnWidths => {
 
 interface MovesProps {
     moves: PokemonsMove[];
+    loading: boolean;
     lefColBottom: number;
 }
 
@@ -199,7 +200,7 @@ const buttonOptions: MoveTypeFilterOption[] = [
 ];
 const intialSort = { field: 'learned', sort: 'asc' as const };
 
-const Moves = ({ moves, lefColBottom }: MovesProps) => {
+const Moves = ({ moves, loading, lefColBottom }: MovesProps) => {
     const location = useLocation();
     const navigate = useNavigate();
 
@@ -264,6 +265,7 @@ const Moves = ({ moves, lefColBottom }: MovesProps) => {
     const movesLoadedPercent = loadableMovesTotal === 0
         ? 100
         : Math.min(100, Math.max(0, Math.round((loadedMovesCount / loadableMovesTotal) * 100)));
+    const movesLoading = loading || loadedMovesCount < loadableMovesTotal;
 
     // values for calculating dynamic page sizing
     const columnHeaderSize = 55;
@@ -518,6 +520,9 @@ const Moves = ({ moves, lefColBottom }: MovesProps) => {
                 <DataGrid
                     rows={rows}
                     columns={columns}
+                    loading={loading || (movesLoading && rows.length === 0)}
+                    slotProps={{ loadingOverlay: { noRowsVariant: 'linear-progress' } }}
+                    localeText={movesLoading ? { paginationDisplayedRows: () => 'Loading...' } : undefined}
                     rowHeight={rowSize}
                     columnHeaderHeight={columnHeaderSize}
                     paginationModel={paginationModel}

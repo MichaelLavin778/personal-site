@@ -31,9 +31,10 @@ const fallbackStats: PokemonStat[] = metrics.map((metric, i) => ({
 
 interface StatsProps {
     stats: PokemonStat[] | undefined;
+    loading: boolean;
 }
 
-const Stats = ({ stats }: StatsProps) => {
+const Stats = ({ stats, loading }: StatsProps) => {
     const [highlightedItem, setHighlightedItem] = useState<HighlightItemData>({ seriesId: 'base' });
 
     const calcMinStat = (name: string, base: number) => {
@@ -95,7 +96,7 @@ const Stats = ({ stats }: StatsProps) => {
 
     // stats as a list
     const renderStatChart = () => {
-        if (currentSeries && currentSeries.data.length > 0) {
+        if (!loading && currentSeries && currentSeries.data.length > 0) {
             return currentSeries.data.map((stat, i) => {
                 const statName = metrics.at(i)?.name;
                 return <Box key={statName}>{statName} {stat}</Box>
@@ -153,11 +154,12 @@ const Stats = ({ stats }: StatsProps) => {
                     <Box>
                         <RadarChart
                             height={250}
+                            loading={loading}
                             highlight="series"
                             highlightedItem={highlightedItem}
                             onHighlightChange={(newHighlightedItem) => setHighlightedItem(newHighlightedItem ? newHighlightedItem : { seriesId: 'base' })}
                             slotProps={{ tooltip: { trigger: 'axis' } }}
-                            series={withOptions(series)}
+                            series={loading ? [] : withOptions(series)}
                             radar={{ metrics }}
                         />
                     </Box>
