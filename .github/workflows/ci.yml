@@ -51,7 +51,7 @@ jobs:
       - name: E2E (Playwright)
         id: e2e
         env:
-          VITE_APP_ENV: main
+          VITE_APP_ENV: local
         run: npx playwright test
 
       - name: Upload Playwright Report

@@ -34,7 +34,8 @@ This repo uses GitHub Actions to gate direct updates into `production`.
 
 ### Workflows
 
-- `CI` (`.github/workflows/ci.yml`): runs `npm ci`, `npm run lint`, `npm run build`, and `npx playwright test` on PRs, and on pushes to `main`.
+- `CI` (`.github/workflows/ci.yml`): runs `npm ci`, lint, build, and Playwright against the locally served
+  production build on PRs and pushes to `main`, independent of deployment timing.
 - `Promote main -> production` (`.github/workflows/promote-to-production.yml`): weekly and manually triggered workflow that re-runs lint/build and then pushes `main` directly to `production`.
 	- Includes Playwright E2E checks against the `main` URL.
 	- Runs every Friday at 4:17 PM `America/Denver`.

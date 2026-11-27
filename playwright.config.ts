@@ -4,7 +4,7 @@ import { getPlaywrightBaseUrl, getPlaywrightEnv } from './playwright/playwrightE
 // eslint-disable-next-line no-undef
 const CI = !!process.env.CI;
 const isLocal = getPlaywrightEnv() === 'local';
-const baseURL = getPlaywrightBaseUrl();
+const baseURL = CI && isLocal ? 'http://localhost:4173/' : getPlaywrightBaseUrl();
 const mobileTestMatch = /.*\.mobile\.spec\.ts/;
 
 /**
@@ -99,7 +99,7 @@ export default defineConfig({
   /* Run your local dev server before starting the tests */
   webServer: isLocal
     ? {
-        command: 'npm run dev',
+        command: CI ? 'npm run preview -- --port 4173 --strictPort' : 'npm run dev',
         url: baseURL,
         reuseExistingServer: !CI,
       }

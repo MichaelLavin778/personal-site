@@ -334,6 +334,10 @@ export const mockShowcaseApi = async (page: Page) => {
         await route.fulfill({ body: '', contentType, status: 200 });
     });
 
+    await page.route('https://raw.githubusercontent.com/PokeAPI/sprites/**', async (route) => {
+        await route.fulfill({ body: '', contentType: 'image/png', status: 200 });
+    });
+
     await page.route(`${API_ROOT}/**`, async (route) => {
         const { pathname } = new URL(route.request().url());
 
