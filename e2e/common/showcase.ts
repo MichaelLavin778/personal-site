@@ -202,7 +202,9 @@ const makePokemonVariant = (name: string, index: number) => ({
         ['speed', 45],
     ].map(([stat, baseStat], statIndex) => ({
         base_stat: baseStat,
-        effort: 0,
+        effort: name === 'bulbasaur' && stat === 'special-attack'
+            ? 1
+            : Number(name === 'ivysaur' && (stat === 'attack' || stat === 'special-defense')),
         stat: apiItem('stat', String(stat || statIndex)),
     })),
     types: getPokemonTypes(name).map((type, typeIndex) => ({ slot: typeIndex + 1, type: apiItem('type', type) })),
@@ -220,10 +222,23 @@ const evolutionChainId = (name: string) => {
     return name;
 };
 
+const genderRates: Record<string, number | null> = {
+    bulbasaur: 1, ivysaur: -1, venusaur: 8, charmander: 0, arbok: null,
+};
+const eggGroups: Record<string, string[]> = {
+    ivysaur: ['no-eggs'], venusaur: [], charmander: ['water1', 'ground'],
+};
+const hatchCounters: Record<string, number | null> = { ivysaur: 0, venusaur: null };
+
 const makePokemonSpecies = (name: string, index: number) => ({
     ...apiItem('pokemon-species', name),
     evolution_chain: { url: `${API_ROOT}/evolution-chain/${evolutionChainId(name)}/` },
-    gender_rate: 4,
+    capture_rate: name === 'ivysaur' ? 0 : 45,
+    base_happiness: name === 'ivysaur' ? 0 : 70,
+    growth_rate: name === 'ivysaur' ? null : apiItem('growth-rate', 'medium-slow'),
+    gender_rate: name in genderRates ? genderRates[name] : 4,
+    egg_groups: (eggGroups[name] ?? ['monster', 'plant']).map((group) => apiItem('egg-group', group)),
+    hatch_counter: name in hatchCounters ? hatchCounters[name] : 20,
     id: index + 1,
     varieties: [{
         is_default: true,

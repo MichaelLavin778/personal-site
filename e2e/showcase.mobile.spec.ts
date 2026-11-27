@@ -106,6 +106,9 @@ test('mobile evolution paths fit the viewport and navigate', async ({ page }) =>
     await expect(jolteon).toBeVisible();
     await expectWithinViewport(line);
     await expectWithinViewport(jolteon);
+    const eggGroups = page.getByText('Egg Groups', { exact: true });
+    await expect(eggGroups).toBeVisible();
+    await expectWithinViewport(eggGroups.locator('xpath=ancestor::*[contains(@class, "MuiPaper-root")][1]'));
     await jolteon.click();
     await expectSearchParam(page, 'pokemon', 'jolteon');
     await expect(line.getByRole('button', { name: 'Jolteon (current Pokémon)' })).toBeVisible();

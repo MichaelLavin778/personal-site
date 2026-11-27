@@ -83,6 +83,67 @@ test('details tab is stored in the URL and survives reloads and Pokemon changes'
     await expect(page.getByRole('tab', { name: 'Battle' })).toHaveAttribute('aria-selected', 'true');
 });
 
+test('description displays EV yield and species training data', async ({ page }) => {
+    await openMockedShowcase(page);
+    await page.getByRole('tab', { name: 'Description' }).click();
+    const panel = page.getByRole('tabpanel', { name: 'Description' });
+    const valueFor = (label: string) => panel.getByText(label, { exact: true }).locator('xpath=../following-sibling::*');
+    const trainingCard = panel.getByText('Base Experience', { exact: true })
+        .locator('xpath=ancestor::*[contains(@class, "MuiPaper-root")][1]');
+    const leftColumn = trainingCard.locator('xpath=..');
+    for (const label of ['EV Yield', 'Catch Rate', 'Base Friendship', 'Growth Rate'])
+        await expect(trainingCard.getByText(label, { exact: true })).toBeVisible();
+    for (const label of ['Height', 'Weight', 'Cries']) {
+        await expect(trainingCard.getByText(label, { exact: true })).toHaveCount(0);
+        await expect(leftColumn.getByText(label, { exact: true })).toBeVisible();
+    }
+
+    await expect(valueFor('EV Yield')).toHaveText('1 Special Attack');
+    await expect(valueFor('Catch Rate')).toHaveText('45');
+    await expect(valueFor('Base Friendship')).toHaveText('70');
+    await expect(valueFor('Growth Rate')).toHaveText('Medium Slow');
+
+    await page.getByRole('button', { name: 'Next Pokemon: Ivysaur' }).click();
+    await expect(valueFor('EV Yield')).toHaveText('1 Attack, 1 Special Defense');
+    await expect(valueFor('Catch Rate')).toHaveText('0');
+    await expect(valueFor('Base Friendship')).toHaveText('0');
+    await expect(valueFor('Growth Rate')).toHaveText('-');
+
+    await page.getByRole('button', { name: 'Next Pokemon: Venusaur' }).click();
+    await expect(valueFor('EV Yield')).toHaveText('None');
+});
+
+test('description displays breeding data in a separate right-hand card', async ({ page }) => {
+    await openMockedShowcase(page);
+    await page.getByRole('tab', { name: 'Description' }).click();
+    const panel = page.getByRole('tabpanel', { name: 'Description' });
+    const valueFor = (label: string) => panel.getByText(label, { exact: true }).locator('xpath=../following-sibling::*');
+    const breedingCard = panel.getByText('Egg Groups', { exact: true })
+        .locator('xpath=ancestor::*[contains(@class, "MuiPaper-root")][1]');
+    const rightColumn = breedingCard.locator('xpath=..');
+    await expect(breedingCard.getByText('Gender Ratio', { exact: true })).toBeVisible();
+    await expect(breedingCard.getByText('Egg Cycles', { exact: true })).toBeVisible();
+    await expect(breedingCard.getByRole('region', { name: 'Evolution line' })).toHaveCount(0);
+    await expect(rightColumn.getByRole('region', { name: 'Evolution line' })).toBeVisible();
+    await expect(valueFor('Egg Groups')).toHaveText('Monster, Grass');
+    await expect(valueFor('Gender Ratio')).toHaveText('87.5% male, 12.5% female');
+    await expect(valueFor('Egg Cycles')).toHaveText('20');
+
+    await page.getByRole('button', { name: 'Next Pokemon: Ivysaur' }).click();
+    await expect(valueFor('Egg Groups')).toHaveText('Undiscovered');
+    await expect(valueFor('Gender Ratio')).toHaveText('Genderless');
+    await expect(valueFor('Egg Cycles')).toHaveText('0');
+    await page.getByRole('button', { name: 'Next Pokemon: Venusaur' }).click();
+    await expect(valueFor('Egg Groups')).toHaveText('-');
+    await expect(valueFor('Gender Ratio')).toHaveText('0% male, 100% female');
+    await expect(valueFor('Egg Cycles')).toHaveText('-');
+    await page.getByRole('button', { name: 'Next Pokemon: Charmander' }).click();
+    await expect(valueFor('Egg Groups')).toHaveText('Water 1, Field');
+    await expect(valueFor('Gender Ratio')).toHaveText('100% male, 0% female');
+    await page.getByRole('button', { name: 'Next Pokemon: Arbok' }).click();
+    await expect(valueFor('Gender Ratio')).toHaveText('-');
+});
+
 test('direct tab links work and unknown tabs default to Battle', async ({ page }) => {
     await mockShowcaseApi(page);
     await page.goto('/showcase?pokemon=bulbasaur&tab=description#details');

@@ -20,6 +20,23 @@ type PokemonProps = {
 
 export type PokemonDetailsTab = 'battle' | 'description';
 
+const eggGroupLabels: Record<string, string> = {
+    ground: 'Field',
+    plant: 'Grass',
+    humanshape: 'Human-Like',
+    indeterminate: 'Amorphous',
+    'no-eggs': 'Undiscovered',
+    water1: 'Water 1',
+    water2: 'Water 2',
+    water3: 'Water 3',
+};
+
+const getGenderRatio = (genderRate: number | null | undefined) => {
+    if (genderRate === -1) return 'Genderless';
+    if (genderRate === null || genderRate === undefined || !Number.isInteger(genderRate) || genderRate < 0 || genderRate > 8) return '-';
+    return `${(8 - genderRate) * 12.5}% male, ${genderRate * 12.5}% female`;
+};
+
 const PokemonDetails = ({ pokemon, species, onSelectPokemon, selectedTab, onSelectTab }: PokemonProps) => {
     // purpose of tracking this is to make right col the same height as the left
     const leftColRef = useRef<HTMLDivElement>(null);
@@ -37,6 +54,13 @@ const PokemonDetails = ({ pokemon, species, onSelectPokemon, selectedTab, onSele
 
     const heldItemNames = (pokemon.held_items ?? [])
         .map(({ item }) => toTitleCase(item.name.replace(/-/g, ' ')));
+    const evYield = pokemon.stats
+        ?.filter(({ effort }) => effort > 0)
+        .map(({ effort, stat }) =>
+            `${effort} ${stat.name === 'hp' ? 'HP' : toTitleCase(stat.name.replace(/-/g, ' '))}`
+        );
+    const evYieldText = pokemon.stats?.length ? evYield?.join(', ') || 'None' : '-';
+    const eggGroups = species?.egg_groups?.map(({ name }) => eggGroupLabels[name] ?? toTitleCase(name.replace(/-/g, ' ')));
 
     return (
         <Grid container={true} spacing={2} alignItems="flex-start">
@@ -121,17 +145,8 @@ const PokemonDetails = ({ pokemon, species, onSelectPokemon, selectedTab, onSele
                         <Grid size={{ md: 12, lg: 6 }} ref={leftColRef}>
                             <FullPaper>
                                 <Grid container={true} spacing={1}>
-                                    {/* Base exp */}
-                                    <Grid size={4}>
-                                        <>
-                                            <Box>
-                                                <Typography component="span" variant="caption" color="textSecondary">Base Experience</Typography>
-                                            </Box>
-                                            <Typography>{pokemon.base_experience ?? '-'}</Typography>
-                                        </>
-                                    </Grid>
                                     {/* Height */}
-                                    <Grid size={4}>
+                                    <Grid size={6}>
                                         <>
                                             <Box>
                                                 <Typography component="span" variant="caption" color="textSecondary">Height</Typography>
@@ -140,7 +155,7 @@ const PokemonDetails = ({ pokemon, species, onSelectPokemon, selectedTab, onSele
                                         </>
                                     </Grid>
                                     {/* Weight */}
-                                    <Grid size={4}>
+                                    <Grid size={6}>
                                         <>
                                             <Box>
                                                 <Typography component="span" variant="caption" color="textSecondary">Weight</Typography>
@@ -155,11 +170,50 @@ const PokemonDetails = ({ pokemon, species, onSelectPokemon, selectedTab, onSele
                                     </Grid>
                                 </Grid>
                             </FullPaper>
+                            <FullPaper sx={{ mt: 2 }}>
+                                <Grid container={true} spacing={1}>
+                                    <Grid size={{ xs: 12, sm: 6 }}>
+                                        <Box>
+                                            <Typography component="span" variant="caption" color="textSecondary">Base Experience</Typography>
+                                        </Box>
+                                        <Typography>{pokemon.base_experience ?? '-'}</Typography>
+                                    </Grid>
+                                    <Grid size={{ xs: 12, sm: 6 }}>
+                                        <Box>
+                                            <Typography component="span" variant="caption" color="textSecondary">EV Yield</Typography>
+                                        </Box>
+                                        <Typography>{evYieldText}</Typography>
+                                    </Grid>
+                                    <Grid size={{ xs: 12, sm: 6 }}>
+                                        <Box>
+                                            <Typography component="span" variant="caption" color="textSecondary">Catch Rate</Typography>
+                                        </Box>
+                                        <Typography>{species?.capture_rate ?? '-'}</Typography>
+                                    </Grid>
+                                    <Grid size={{ xs: 12, sm: 6 }}>
+                                        <Box>
+                                            <Typography component="span" variant="caption" color="textSecondary">Base Friendship</Typography>
+                                        </Box>
+                                        <Typography>{species?.base_happiness ?? '-'}</Typography>
+                                    </Grid>
+                                    <Grid size={{ xs: 12, sm: 6 }}>
+                                        <Box>
+                                            <Typography component="span" variant="caption" color="textSecondary">Growth Rate</Typography>
+                                        </Box>
+                                        <Typography>
+                                            {species?.growth_rate ? toTitleCase(species.growth_rate.name.replace(/-/g, ' ')) : '-'}
+                                        </Typography>
+                                    </Grid>
+                                </Grid>
+                            </FullPaper>
                         </Grid>
 
                         {/* Right column */}
-                        <Grid size={{ md: 12, lg: 6 }}>
-                            <FullPaper sx={{ minHeight: { lg: leftColumnRect.height || 'auto' } }}>
+                        <Grid
+                            size={{ md: 12, lg: 6 }}
+                            sx={{ display: 'flex', flexDirection: 'column', minHeight: { lg: leftColumnRect.height || 'auto' } }}
+                        >
+                            <FullPaper sx={{ flexGrow: 1 }}>
                                 <Grid container={true} spacing={1}>
                                     {/* Evolution line */}
                                     <Grid size={12}>
@@ -179,6 +233,28 @@ const PokemonDetails = ({ pokemon, species, onSelectPokemon, selectedTab, onSele
                                             </Box>
                                             <Typography>{heldItemNames.length > 0 ? heldItemNames.join(', ') : '-'}</Typography>
                                         </>
+                                    </Grid>
+                                </Grid>
+                            </FullPaper>
+                            <FullPaper sx={{ mt: 2 }}>
+                                <Grid container={true} spacing={1}>
+                                    <Grid size={{ xs: 12, sm: 6 }}>
+                                        <Box>
+                                            <Typography component="span" variant="caption" color="textSecondary">Egg Groups</Typography>
+                                        </Box>
+                                        <Typography>{eggGroups?.join(', ') || '-'}</Typography>
+                                    </Grid>
+                                    <Grid size={{ xs: 12, sm: 6 }}>
+                                        <Box>
+                                            <Typography component="span" variant="caption" color="textSecondary">Gender Ratio</Typography>
+                                        </Box>
+                                        <Typography>{getGenderRatio(species?.gender_rate)}</Typography>
+                                    </Grid>
+                                    <Grid size={{ xs: 12, sm: 6 }}>
+                                        <Box>
+                                            <Typography component="span" variant="caption" color="textSecondary">Egg Cycles</Typography>
+                                        </Box>
+                                        <Typography>{species?.hatch_counter ?? '-'}</Typography>
                                     </Grid>
                                 </Grid>
                             </FullPaper>
