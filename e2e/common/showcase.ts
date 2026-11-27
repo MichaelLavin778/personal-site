@@ -180,6 +180,9 @@ const makePokemonVariant = (name: string, index: number) => ({
         legacy: `${ASSET_ROOT}/cries/${name}-legacy.ogg`,
     },
     height: 7 + index,
+    held_items: name === 'bulbasaur'
+        ? ['oran-berry', 'miracle-seed'].map((item) => ({ item: apiItem('item', item), version_details: [] }))
+        : [],
     id: index + 1,
     moves: name === 'bulbasaur' ? pokemonMoves : pokemonMoves.slice(0, 2),
     species: apiItem('pokemon-species', name),

@@ -42,4 +42,7 @@ test('ability modal Pokemon links navigate to another showcase entry', async ({ 
     await expectSearchParam(page, 'ability', null);
     await expect(dialog).toBeHidden();
     await expect(getPokemonSelector(page)).toHaveValue(/ivysaur/i);
+    await page.goBack();
+    await expectSearchParam(page, 'pokemon', 'bulbasaur');
+    await expect(getPokemonSelector(page)).toHaveValue(/bulbasaur/i);
 });

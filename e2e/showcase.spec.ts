@@ -91,8 +91,9 @@ test('description displays EV yield and species training data', async ({ page })
     const trainingCard = panel.getByText('Base Experience', { exact: true })
         .locator('xpath=ancestor::*[contains(@class, "MuiPaper-root")][1]');
     const leftColumn = trainingCard.locator('xpath=..');
-    for (const label of ['EV Yield', 'Catch Rate', 'Base Friendship', 'Growth Rate'])
+    for (const label of ['EV Yield', 'Catch Rate', 'Base Friendship', 'Growth Rate', 'Held Items'])
         await expect(trainingCard.getByText(label, { exact: true })).toBeVisible();
+    await expect(panel.getByText('Held Items', { exact: true })).toHaveCount(1);
     for (const label of ['Height', 'Weight', 'Cries']) {
         await expect(trainingCard.getByText(label, { exact: true })).toHaveCount(0);
         await expect(leftColumn.getByText(label, { exact: true })).toBeVisible();
@@ -102,12 +103,14 @@ test('description displays EV yield and species training data', async ({ page })
     await expect(valueFor('Catch Rate')).toHaveText('45');
     await expect(valueFor('Base Friendship')).toHaveText('70');
     await expect(valueFor('Growth Rate')).toHaveText('Medium Slow');
+    await expect(valueFor('Held Items')).toHaveText('Oran Berry, Miracle Seed');
 
     await page.getByRole('button', { name: 'Next Pokemon: Ivysaur' }).click();
     await expect(valueFor('EV Yield')).toHaveText('1 Attack, 1 Special Defense');
     await expect(valueFor('Catch Rate')).toHaveText('0');
     await expect(valueFor('Base Friendship')).toHaveText('0');
     await expect(valueFor('Growth Rate')).toHaveText('-');
+    await expect(valueFor('Held Items')).toHaveText('-');
 
     await page.getByRole('button', { name: 'Next Pokemon: Venusaur' }).click();
     await expect(valueFor('EV Yield')).toHaveText('None');
@@ -196,6 +199,48 @@ test('Pokemon selector updates the URL and details', async ({ page }) => {
     await expectSearchParam(page, 'pokemon', 'charmander');
     await expect(selector).toHaveValue(/charmander/i);
     await expect(page.getByLabel('Open ability info for Blaze')).toBeVisible();
+});
+
+test('browser history tracks Pokemon selections but not tab changes', async ({ page }) => {
+    await openMockedShowcase(page, { pokemon: 'pikachu', extra: 'keep' });
+    const selector = getPokemonSelector(page);
+    await selector.fill('charmander');
+    await page.getByRole('option', { name: 'Charmander', exact: true }).click();
+    await expect(selector).toHaveValue(/charmander/i);
+    await page.getByRole('tab', { name: 'Description' }).click();
+    await page.getByRole('tab', { name: 'Battle' }).click();
+    await page.getByRole('tab', { name: 'Description' }).click();
+
+    await page.goBack();
+    await expectSearchParam(page, 'pokemon', 'pikachu');
+    await expectSearchParam(page, 'extra', 'keep');
+    await expect(selector).toHaveValue(/pikachu/i);
+    await expect(page.getByRole('tab', { name: 'Battle' })).toHaveAttribute('aria-selected', 'true');
+
+    await page.goForward();
+    await expectSearchParam(page, 'pokemon', 'charmander');
+    await expect(selector).toHaveValue(/charmander/i);
+    await expect(page.getByRole('tab', { name: 'Description' })).toHaveAttribute('aria-selected', 'true');
+});
+
+test('history follows evolution and previous or next navigation without duplicating the current Pokemon', async ({ page }) => {
+    await openMockedShowcase(page, { pokemon: 'ivysaur' });
+    await page.getByRole('tab', { name: 'Description' }).click();
+    const line = page.getByRole('region', { name: 'Evolution line' });
+    await line.getByRole('button', { name: 'Venusaur' }).click();
+    await expectSearchParam(page, 'pokemon', 'venusaur');
+    await line.getByRole('button', { name: 'Venusaur (current Pokémon)' }).click();
+    await page.getByRole('button', { name: 'Next Pokemon: Charmander' }).click();
+    await expectSearchParam(page, 'pokemon', 'charmander');
+
+    await page.goBack();
+    await expectSearchParam(page, 'pokemon', 'venusaur');
+    await expect(getPokemonSelector(page)).toHaveValue(/venusaur/i);
+    await page.goBack();
+    await expectSearchParam(page, 'pokemon', 'ivysaur');
+    await expect(getPokemonSelector(page)).toHaveValue(/ivysaur/i);
+    await page.goForward();
+    await expectSearchParam(page, 'pokemon', 'venusaur');
 });
 
 test('returning to showcase reuses cached Pokemon API responses', async ({ page }) => {

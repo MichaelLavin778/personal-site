@@ -21,9 +21,7 @@ const ShowcaseBody = () => {
 	const dispatch = useAppDispatch();
 
 	const pokemonList = useAppSelector(getPokemonList);
-	const [currentPokemonName, setCurrentPokemonName] = useState<string>(
-		() => getPokemonNameFromSearch(location.search)
-	);
+	const currentPokemonName = getPokemonNameFromSearch(location.search);
 	const selectedTab: PokemonDetailsTab = new URLSearchParams(location.search).get('tab') === 'description'
 		? 'description'
 		: 'battle';
@@ -39,7 +37,6 @@ const ShowcaseBody = () => {
 	const currentPokemonVariantUrl = currentPokemonVariant?.url;
 
 	const [error, setError] = useState<Error | undefined>(undefined);
-	const pendingPokemonNameRef = useRef<string | null>(null);
 
 	// page controls
 	const paperRef = useRef<HTMLDivElement>(null);
@@ -67,47 +64,23 @@ const ShowcaseBody = () => {
 
 	const selectPokemonName = useCallback((pokemonName: string) => {
 		const nextPokemonName = pokemonName.trim().toLowerCase();
-		if (!nextPokemonName) return;
+		if (!nextPokemonName || nextPokemonName === currentPokemonName) return;
 
-		setCurrentPokemonName(nextPokemonName);
-		try {
-			const params = new URLSearchParams(location.search);
-			params.set('pokemon', nextPokemonName);
-			params.delete('ability');
-			params.delete('move');
-			pendingPokemonNameRef.current = nextPokemonName;
-			navigate(
-				{
-					pathname: location.pathname,
-					search: `?${params.toString()}`,
-					hash: location.hash,
-				},
-				{ replace: true }
-			);
-		} catch {
-			// ignore
-		}
-	}, [location.hash, location.pathname, location.search, navigate]);
+		const params = new URLSearchParams(location.search);
+		params.set('pokemon', nextPokemonName);
+		params.delete('ability');
+		params.delete('move');
+		navigate({
+			pathname: location.pathname,
+			search: `?${params.toString()}`,
+			hash: location.hash,
+		});
+	}, [currentPokemonName, location.hash, location.pathname, location.search, navigate]);
 
 	// Set the tab name
 	useEffect(() => {
 		document.title = "Showcase - Pokemon";
 	}, []);
-
-	// React to changes in the URL query param (e.g., clicking a link while already on /showcase)
-	useEffect(() => {
-		try {
-			const fromUrl = getPokemonNameFromSearch(location.search);
-			const pendingPokemonName = pendingPokemonNameRef.current;
-
-			if (pendingPokemonName && fromUrl !== pendingPokemonName) return;
-			if (pendingPokemonName && fromUrl === pendingPokemonName) pendingPokemonNameRef.current = null;
-
-			if (fromUrl && fromUrl !== currentPokemonName) setCurrentPokemonName(fromUrl);
-		} catch {
-			// ignore malformed URL values
-		}
-	}, [currentPokemonName, location.search]);
 
 	// backup loader incase all or specific pokemon failed to load
 	useEffect(() => {

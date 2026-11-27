@@ -204,6 +204,12 @@ const PokemonDetails = ({ pokemon, species, onSelectPokemon, selectedTab, onSele
                                             {species?.growth_rate ? toTitleCase(species.growth_rate.name.replace(/-/g, ' ')) : '-'}
                                         </Typography>
                                     </Grid>
+                                    <Grid size={{ xs: 12, sm: 6 }}>
+                                        <Box>
+                                            <Typography component="span" variant="caption" color="textSecondary">Held Items</Typography>
+                                        </Box>
+                                        <Typography>{heldItemNames.length > 0 ? heldItemNames.join(', ') : '-'}</Typography>
+                                    </Grid>
                                 </Grid>
                             </FullPaper>
                         </Grid>
@@ -223,16 +229,6 @@ const PokemonDetails = ({ pokemon, species, onSelectPokemon, selectedTab, onSele
                                             currentSpecies={species?.name}
                                             onSelectPokemon={onSelectPokemon}
                                         />
-                                    </Grid>
-
-                                    {/* Held items */}
-                                    <Grid size={4}>
-                                        <>
-                                            <Box>
-                                                <Typography component="span" variant="caption" color="textSecondary">Held Items</Typography>
-                                            </Box>
-                                            <Typography>{heldItemNames.length > 0 ? heldItemNames.join(', ') : '-'}</Typography>
-                                        </>
                                     </Grid>
                                 </Grid>
                             </FullPaper>

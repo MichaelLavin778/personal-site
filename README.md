@@ -2,6 +2,7 @@
 
 The Pokémon showcase supports `?pokemon=ivysaur&tab=description` links. The `tab` parameter accepts
 `battle` or `description`; Battle is the default when it is missing or unrecognized.
+Selecting a different Pokémon adds a browser history entry; switching tabs updates the current entry.
 
 ## Environment URLs
 
