@@ -1,5 +1,8 @@
 # Running the Application
 
+The Pokémon showcase supports `?pokemon=ivysaur&tab=description` links. The `tab` parameter accepts
+`battle` or `description`; Battle is the default when it is missing or unrecognized.
+
 ## Environment URLs
 
 This project uses one env selector (`VITE_APP_ENV`) to choose the correct base URL.
@@ -35,21 +38,6 @@ This repo uses GitHub Actions to gate direct updates into `production`.
 	- Includes Playwright E2E checks against the `main` URL.
 	- Runs every Friday at 4:17 PM `America/Denver`.
 
-### One-time GitHub settings (required)
-
-In GitHub: `Settings` → `Branches` → `Branch protection rules`, ensure the workflow can update `production` directly:
-
-- Do not enable: "Require a pull request before merging"
-- Remove any branch protection or ruleset restriction that blocks direct pushes from this GitHub Actions workflow.
-- The workflow uses a normal fast-forward push and fails instead of overwriting divergent `production` history.
-
-### How to promote manually
-
-1. Go to `Actions` → `Promote main -> production` → `Run workflow`.
-2. Wait for the workflow to pass.
-3. The workflow pushes `main` directly to `production`.
-
-The weekly scheduled promotion follows the same gated direct-push flow automatically.
 
 ## Authors
 

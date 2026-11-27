@@ -1,5 +1,5 @@
 import { Box, Grid, Tab, Tabs, Typography } from "@mui/material";
-import { type Dispatch, type SetStateAction, useRef } from "react";
+import { type Dispatch, useRef } from "react";
 import { toTitleCase } from "../../helpers/common";
 import { useElementRect } from "../../hooks/useElementRect";
 import type { Pokemon } from "../../model/Pokemon";
@@ -15,7 +15,7 @@ type PokemonProps = {
     species: Pokemon | undefined;
     onSelectPokemon: Dispatch<string>;
     selectedTab: PokemonDetailsTab;
-    onSelectTab: Dispatch<SetStateAction<PokemonDetailsTab>>;
+    onSelectTab: Dispatch<PokemonDetailsTab>;
 }
 
 export type PokemonDetailsTab = 'battle' | 'description';

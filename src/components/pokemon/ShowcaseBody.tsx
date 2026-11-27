@@ -24,7 +24,9 @@ const ShowcaseBody = () => {
 	const [currentPokemonName, setCurrentPokemonName] = useState<string>(
 		() => getPokemonNameFromSearch(location.search)
 	);
-	const [selectedTab, setSelectedTab] = useState<PokemonDetailsTab>('battle');
+	const selectedTab: PokemonDetailsTab = new URLSearchParams(location.search).get('tab') === 'description'
+		? 'description'
+		: 'battle';
 
 	const currentPokemon = useAppSelector((state) => getPokemon(state, currentPokemonName));
 	const currentPokemonVariant = useAppSelector((state) => getDefaultPokemonVariant(state, currentPokemonName));
@@ -53,6 +55,15 @@ const ShowcaseBody = () => {
 	const heightContextValue = useMemo(() => ({
 		bottom
 	}), [bottom]);
+
+	const selectTab = useCallback((tab: PokemonDetailsTab) => {
+		const params = new URLSearchParams(location.search);
+		params.set('tab', tab);
+		navigate(
+			{ pathname: location.pathname, search: `?${params.toString()}`, hash: location.hash },
+			{ replace: true }
+		);
+	}, [location.hash, location.pathname, location.search, navigate]);
 
 	const selectPokemonName = useCallback((pokemonName: string) => {
 		const nextPokemonName = pokemonName.trim().toLowerCase();
@@ -217,7 +228,7 @@ const ShowcaseBody = () => {
 								species={currentPokemon}
 								onSelectPokemon={selectPokemonName}
 								selectedTab={selectedTab}
-								onSelectTab={setSelectedTab}
+								onSelectTab={selectTab}
 							/>
 						)}
 					</Box>

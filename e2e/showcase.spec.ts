@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { verifyFooter, verifyHeader } from './common/helpers';
-import { expectSearchParam, getMovesGrid, getPokemonSelector, openMockedShowcase, waitForMoveRows } from './common/showcase';
+import { expectSearchParam, getMovesGrid, getPokemonSelector, mockShowcaseApi, openMockedShowcase, waitForMoveRows } from './common/showcase';
 
 test('showcase favicon survives direct navigation and refresh', async ({ page }) => {
     const favicon = page.locator('link[rel="icon"]');
@@ -60,6 +60,39 @@ test('showcase page renders core UX controls and details', async ({ page }) => {
 
     await verifyHeader(page);
     await verifyFooter(page);
+});
+
+test('details tab is stored in the URL and survives reloads and Pokemon changes', async ({ page }) => {
+    await openMockedShowcase(page, { pokemon: 'ivysaur', extra: 'keep' });
+    await expect(page.getByRole('tab', { name: 'Battle' })).toHaveAttribute('aria-selected', 'true');
+    await page.getByRole('tab', { name: 'Description' }).click();
+    await expectSearchParam(page, 'tab', 'description');
+    await expectSearchParam(page, 'extra', 'keep');
+
+    await page.reload();
+    await expect(page.getByRole('tab', { name: 'Description' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tabpanel', { name: 'Description' })).toBeVisible();
+    await page.getByRole('button', { name: 'Next Pokemon: Venusaur' }).click();
+    await expectSearchParam(page, 'pokemon', 'venusaur');
+    await expectSearchParam(page, 'tab', 'description');
+    await expect(page.getByRole('tab', { name: 'Description' })).toHaveAttribute('aria-selected', 'true');
+
+    await page.getByRole('tab', { name: 'Battle' }).click();
+    await expectSearchParam(page, 'tab', 'battle');
+    await page.reload();
+    await expect(page.getByRole('tab', { name: 'Battle' })).toHaveAttribute('aria-selected', 'true');
+});
+
+test('direct tab links work and unknown tabs default to Battle', async ({ page }) => {
+    await mockShowcaseApi(page);
+    await page.goto('/showcase?pokemon=bulbasaur&tab=description#details');
+    await expect(page.getByRole('tab', { name: 'Description' })).toHaveAttribute('aria-selected', 'true');
+    await page.getByRole('tab', { name: 'Battle' }).click();
+    await expectSearchParam(page, 'tab', 'battle');
+    await expect(page).toHaveURL(/#details$/);
+
+    await page.goto('/showcase?pokemon=bulbasaur&tab=unknown');
+    await expect(page.getByRole('tab', { name: 'Battle' })).toHaveAttribute('aria-selected', 'true');
 });
 
 test('Pokemon sprite cards render front and back variants with gender and shiny symbols', async ({ page }) => {
