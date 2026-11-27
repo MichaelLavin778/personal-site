@@ -76,13 +76,23 @@ test('shows tabs and card placeholders while the initial Pokemon list loads', as
         const battle = page.getByRole('tabpanel', { name: 'Battle' });
         await expect(battle).toHaveAttribute('aria-busy', 'true');
         for (const label of ['Type', 'Abilities', 'Stats', 'Moves'])
-            await expect(battle.getByText(label, { exact: true })).toBeVisible();
+            await expect(battle.getByText(label, { exact: true }).first()).toBeVisible();
         await expect(battle.locator('.MuiPaper-root')).toHaveCount(2);
         await page.getByRole('tab', { name: 'Description' }).click();
         const description = page.getByRole('tabpanel', { name: 'Description' });
         await expect(description).toHaveAttribute('aria-busy', 'true');
         for (const label of ['Height', 'Base Experience', 'Egg Groups', 'Evolution line'])
             await expect(description.getByText(label, { exact: true })).toBeVisible();
+        await expect(description.getByRole('button', { name: 'Latest' })).toBeVisible();
+        await expect(description.getByRole('button', { name: 'Latest' })).toBeDisabled();
+        await expect(description.getByRole('button', { name: 'Legacy' })).toBeVisible();
+        await expect(description.getByRole('button', { name: 'Legacy' })).toBeDisabled();
+        for (const label of ['Latest', 'Legacy']) {
+            const cry = description.getByRole('group', { name: `${label} cry` });
+            await cry.focus();
+            await expect(cry).toHaveAccessibleDescription('Loading cry...');
+        }
+        await expect(description.getByRole('slider', { name: 'Volume' })).toBeVisible();
         await expect(description.locator('.MuiPaper-root')).toHaveCount(4);
     } finally {
         releaseList();
@@ -151,6 +161,15 @@ test('keeps description cards visible while a newly selected Pokemon loads', asy
         await expect(page.getByRole('tab', { name: 'Description' })).toHaveAttribute('aria-selected', 'true');
         for (const label of ['Height', 'Base Experience', 'Egg Groups', 'Evolution line'])
             await expect(description.getByText(label, { exact: true })).toBeVisible();
+        await expect(description.getByRole('button', { name: 'Latest' })).toBeVisible();
+        await expect(description.getByRole('button', { name: 'Latest' })).toBeDisabled();
+        await expect(description.getByRole('button', { name: 'Legacy' })).toBeDisabled();
+        const volume = description.getByRole('slider', { name: 'Volume' });
+        await expect(volume).toBeVisible();
+        await volume.focus();
+        await volume.press('Home');
+        await volume.press('ArrowRight');
+        await expect(volume).toHaveAttribute('aria-valuenow', '1');
         await expect(experience.locator('.MuiSkeleton-root')).toBeVisible();
         await expect(experience).not.toContainText('64');
     } finally {
@@ -158,6 +177,40 @@ test('keeps description cards visible while a newly selected Pokemon loads', asy
     }
     await expect(description).toHaveAttribute('aria-busy', 'false');
     await expect(experience).toHaveText('65');
+    await expect(description.getByRole('button', { name: 'Latest' })).toBeEnabled();
+    await expect(description.getByRole('button', { name: 'Legacy' })).toBeVisible();
+    await expect(description.getByRole('slider', { name: 'Volume' })).toHaveAttribute('aria-valuenow', '1');
+    await expect.poll(() => description.locator('audio').first().evaluate((audio) => audio.volume)).toBeCloseTo(0.01);
+});
+
+test('explains unavailable cries while keeping both buttons visible', async ({ page }) => {
+    await mockShowcaseApi(page);
+    await page.route('https://pokeapi.co/api/v2/pokemon/bulbasaur/', async (route) => {
+        await route.fulfill({ json: {
+            id: 1, name: 'bulbasaur', cries: { latest: null, legacy: 'https://assets.example.test/legacy.ogg' },
+        } });
+    });
+    await page.route('https://pokeapi.co/api/v2/pokemon/ivysaur/', async (route) => {
+        await route.fulfill({ json: { id: 2, name: 'ivysaur', cries: { latest: null, legacy: null } } });
+    });
+    await page.goto('/showcase?pokemon=bulbasaur&tab=description');
+    const description = page.getByRole('tabpanel', { name: 'Description' });
+    await expect(description).toHaveAttribute('aria-busy', 'false');
+    await expect(description.getByRole('button', { name: 'Latest' })).toBeDisabled();
+    await expect(description.getByRole('button', { name: 'Legacy' })).toBeEnabled();
+    const latestCry = description.getByRole('group', { name: 'Latest cry' });
+    await latestCry.focus();
+    await expect(latestCry).toHaveAccessibleDescription('No latest cry available for this Pokémon.');
+
+    await page.getByRole('button', { name: 'Next Pokemon: Ivysaur' }).click();
+    await expect(description).toHaveAttribute('aria-busy', 'false');
+    await expect(description.getByRole('button', { name: 'Latest' })).toBeDisabled();
+    await expect(description.getByRole('button', { name: 'Legacy' })).toBeVisible();
+    await expect(description.getByRole('button', { name: 'Legacy' })).toBeDisabled();
+    const legacyCry = description.getByRole('group', { name: 'Legacy cry' });
+    await legacyCry.focus();
+    await expect(legacyCry).toHaveAccessibleDescription('No legacy cry available for this Pokémon.');
+    await expect(description.getByRole('slider', { name: 'Volume' })).toBeVisible();
 });
 
 test('details tab is stored in the URL and survives reloads and Pokemon changes', async ({ page }) => {

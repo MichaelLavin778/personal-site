@@ -19,9 +19,10 @@ const applyVolume = (refs: RefObject<HTMLAudioElement | null>[], volume: number)
 
 type CriesProps = {
     cries: PokemonCry | undefined;
+    loading: boolean;
 }
 
-const Cries = ({ cries }: CriesProps) => {
+const Cries = ({ cries, loading }: CriesProps) => {
     const { volume, setVolume } = useContext(VolumeContext);
     const audioLatestRef = useRef<HTMLAudioElement | null>(null);
     const audioLegacyRef = useRef<HTMLAudioElement | null>(null);
@@ -40,20 +41,14 @@ const Cries = ({ cries }: CriesProps) => {
         applyVolume([audioLatestRef, audioLegacyRef, audioDreadnawRef], newVolume)
     };
 
-    if (!cries?.latest && !cries?.legacy) return null;
-
     return (
         <>
             <Box>
                 <Typography component="span" variant="caption" color="textSecondary">Cries</Typography>
             </Box>
             <Stack direction="row" spacing={1}>
-                {cries?.latest && (
-                    <CryAudio ref={audioLatestRef} cry={cries.latest} label="Latest" />
-                )}
-                {cries?.legacy && (
-                    <CryAudio ref={audioLegacyRef} cry={cries.legacy} label="Legacy" />
-                )}
+                <CryAudio ref={audioLatestRef} cry={cries?.latest} label="Latest" loading={loading} />
+                <CryAudio ref={audioLegacyRef} cry={cries?.legacy} label="Legacy" loading={loading} />
                 {showDreadnawEasterEgg && (
                     <CryAudio ref={audioDreadnawRef} cry={dreadnaw} label="?" />
                 )}

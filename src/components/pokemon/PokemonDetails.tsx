@@ -177,12 +177,7 @@ const PokemonDetails = ({ pokemon, pokemonName, species, onSelectPokemon, select
 
                                     {/* Cries */}
                                     <Grid size={12}>
-                                        {pokemon ? <Cries cries={pokemon.cries} /> : (
-                                            <>
-                                                <Typography component="span" variant="caption" color="textSecondary">Cries</Typography>
-                                                <Skeleton variant="rounded" width={120} height={36} />
-                                            </>
-                                        )}
+                                        <Cries cries={pokemon?.cries} loading={!pokemon} />
                                     </Grid>
                                 </Grid>
                             </FullPaper>
