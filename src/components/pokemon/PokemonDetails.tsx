@@ -1,7 +1,6 @@
-import { Box, Grid, Tab, Tabs, Typography } from "@mui/material";
-import { type Dispatch, useRef } from "react";
+import { Box, Grid, Tab, Tabs, Typography, useMediaQuery, useTheme } from "@mui/material";
+import { type Dispatch, useState } from "react";
 import { toTitleCase } from "../../helpers/common";
-import { useElementRect } from "../../hooks/useElementRect";
 import type { Pokemon } from "../../model/Pokemon";
 import type { PokemonVariant } from "../../model/PokemonVariant";
 import FullPaper from "../FullPaper";
@@ -38,10 +37,9 @@ const getGenderRatio = (genderRate: number | null | undefined) => {
 };
 
 const PokemonDetails = ({ pokemon, species, onSelectPokemon, selectedTab, onSelectTab }: PokemonProps) => {
-    // purpose of tracking this is to make right col the same height as the left
-    const leftColRef = useRef<HTMLDivElement>(null);
-    const leftColumnRect = useElementRect(leftColRef);
-
+    const theme = useTheme();
+    const twoColumns = useMediaQuery(theme.breakpoints.up('lg'));
+    const [evolutionRows, setEvolutionRows] = useState<{ chainUrl: string; count: number | undefined }>();
     // generation data
     // const generations = useAppSelector(getGenerations);
     // const [selectedGenerationId, setSelectedGenerationId] = useState<number>(generations.at(-1)?.id ?? 9);
@@ -61,6 +59,32 @@ const PokemonDetails = ({ pokemon, species, onSelectPokemon, selectedTab, onSele
         );
     const evYieldText = pokemon.stats?.length ? evYield?.join(', ') || 'None' : '-';
     const eggGroups = species?.egg_groups?.map(({ name }) => eggGroupLabels[name] ?? toTitleCase(name.replace(/-/g, ' ')));
+    const breedingOnRight = twoColumns && !!species?.evolution_chain?.url &&
+        evolutionRows?.chainUrl === species.evolution_chain.url && evolutionRows.count === 1;
+    const breedingCard = (
+        <FullPaper sx={{ mt: 2 }}>
+            <Grid container={true} spacing={1}>
+                <Grid size={{ xs: 12, sm: 6 }}>
+                    <Box>
+                        <Typography component="span" variant="caption" color="textSecondary">Egg Groups</Typography>
+                    </Box>
+                    <Typography>{eggGroups?.join(', ') || '-'}</Typography>
+                </Grid>
+                <Grid size={{ xs: 12, sm: 6 }}>
+                    <Box>
+                        <Typography component="span" variant="caption" color="textSecondary">Gender Ratio</Typography>
+                    </Box>
+                    <Typography>{getGenderRatio(species?.gender_rate)}</Typography>
+                </Grid>
+                <Grid size={{ xs: 12, sm: 6 }}>
+                    <Box>
+                        <Typography component="span" variant="caption" color="textSecondary">Egg Cycles</Typography>
+                    </Box>
+                    <Typography>{species?.hatch_counter ?? '-'}</Typography>
+                </Grid>
+            </Grid>
+        </FullPaper>
+    );
 
     return (
         <Grid container={true} spacing={2} alignItems="flex-start">
@@ -142,7 +166,7 @@ const PokemonDetails = ({ pokemon, species, onSelectPokemon, selectedTab, onSele
                 {selectedTab === 'description' && (
                     <Grid container={true} spacing={2} alignItems="flex-start">
                         {/* Left column */}
-                        <Grid size={{ md: 12, lg: 6 }} ref={leftColRef}>
+                        <Grid size={{ md: 12, lg: 6 }}>
                             <FullPaper>
                                 <Grid container={true} spacing={1}>
                                     {/* Height */}
@@ -212,14 +236,12 @@ const PokemonDetails = ({ pokemon, species, onSelectPokemon, selectedTab, onSele
                                     </Grid>
                                 </Grid>
                             </FullPaper>
+                            {!breedingOnRight && breedingCard}
                         </Grid>
 
                         {/* Right column */}
-                        <Grid
-                            size={{ md: 12, lg: 6 }}
-                            sx={{ display: 'flex', flexDirection: 'column', minHeight: { lg: leftColumnRect.height || 'auto' } }}
-                        >
-                            <FullPaper sx={{ flexGrow: 1 }}>
+                        <Grid size={{ md: 12, lg: 6 }}>
+                            <FullPaper>
                                 <Grid container={true} spacing={1}>
                                     {/* Evolution line */}
                                     <Grid size={12}>
@@ -228,32 +250,12 @@ const PokemonDetails = ({ pokemon, species, onSelectPokemon, selectedTab, onSele
                                             chainUrl={species?.evolution_chain?.url}
                                             currentSpecies={species?.name}
                                             onSelectPokemon={onSelectPokemon}
+                                            onRowsChange={setEvolutionRows}
                                         />
                                     </Grid>
                                 </Grid>
                             </FullPaper>
-                            <FullPaper sx={{ mt: 2 }}>
-                                <Grid container={true} spacing={1}>
-                                    <Grid size={{ xs: 12, sm: 6 }}>
-                                        <Box>
-                                            <Typography component="span" variant="caption" color="textSecondary">Egg Groups</Typography>
-                                        </Box>
-                                        <Typography>{eggGroups?.join(', ') || '-'}</Typography>
-                                    </Grid>
-                                    <Grid size={{ xs: 12, sm: 6 }}>
-                                        <Box>
-                                            <Typography component="span" variant="caption" color="textSecondary">Gender Ratio</Typography>
-                                        </Box>
-                                        <Typography>{getGenderRatio(species?.gender_rate)}</Typography>
-                                    </Grid>
-                                    <Grid size={{ xs: 12, sm: 6 }}>
-                                        <Box>
-                                            <Typography component="span" variant="caption" color="textSecondary">Egg Cycles</Typography>
-                                        </Box>
-                                        <Typography>{species?.hatch_counter ?? '-'}</Typography>
-                                    </Grid>
-                                </Grid>
-                            </FullPaper>
+                            {breedingOnRight && breedingCard}
                         </Grid>
                     </Grid>
                 )}

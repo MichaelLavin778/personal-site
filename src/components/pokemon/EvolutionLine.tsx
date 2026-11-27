@@ -9,15 +9,19 @@ type Props = {
     chainUrl: string | undefined;
     currentSpecies: string | undefined;
     onSelectPokemon: Dispatch<string>;
+    onRowsChange: Dispatch<{ chainUrl: string; count: number | undefined }>;
 };
 
 const label = (name: string) => toTitleCase(name.replaceAll('-', ' '));
 
-const describeEvolution = (detail: EvolutionDetail) => {
+const describeEvolution = (detail: EvolutionDetail, sourceSpecies: string) => {
     const conditions: string[] = [];
     if (detail.trigger?.name) conditions.push(label(detail.trigger.name));
     if (typeof detail.min_level === 'number') conditions.push(`Level ${detail.min_level}+`);
-    if (detail.item) conditions.push(`Use ${label(detail.item.name)}`);
+    if (detail.item) {
+        const item = label(detail.item.name);
+        conditions.push(detail.trigger?.name === 'use-item' ? item : `Use ${item}`);
+    }
     if (detail.held_item) conditions.push(`Holding ${label(detail.held_item.name)}`);
     if (detail.gender === 1) conditions.push('Female');
     else if (detail.gender === 2) conditions.push('Male');
@@ -41,7 +45,8 @@ const describeEvolution = (detail: EvolutionDetail) => {
     if (detail.near_special_rock) conditions.push('Near a special rock');
     if (detail.needs_multiplayer) conditions.push('Multiplayer');
     if (detail.region) conditions.push(`In ${label(detail.region.name)}`);
-    if (detail.required_pokemon_form) conditions.push(`From ${getPokemonLabel(detail.required_pokemon_form.name)}`);
+    if (detail.required_pokemon_form && detail.required_pokemon_form.name !== sourceSpecies)
+        conditions.push(`From ${getPokemonLabel(detail.required_pokemon_form.name)}`);
     if (detail.evolved_pokemon_form) conditions.push(`To ${getPokemonLabel(detail.evolved_pokemon_form.name)}`);
     if (detail.used_move) conditions.push(`Use ${label(detail.used_move.name)}`);
     if (typeof detail.min_move_count === 'number') conditions.push(`Move uses: ${detail.min_move_count}+`);
@@ -62,24 +67,18 @@ const getPaths = (link: EvolutionLink): EvolutionLink[][] =>
 
 type EvolutionStep = { link: EvolutionLink; description?: string };
 
-const getDescriptions = (link: EvolutionLink) => [...new Set(link.evolution_details.map(describeEvolution))];
+const getDescriptions = (link: EvolutionLink, sourceSpecies: string) =>
+    [...new Set(link.evolution_details.map((detail) => describeEvolution(detail, sourceSpecies)))];
 
-const getAlternativeRows = (link: EvolutionLink): EvolutionStep[][] =>
-    link.evolves_to.flatMap((next) => [
-        ...getDescriptions(next).slice(1).map((description) => [
-            { link },
-            { link: next, description },
-        ]),
-        ...getAlternativeRows(next),
-    ]);
-
-const getEvolutionRows = (chain: EvolutionLink): EvolutionStep[][] => [
-    ...getPaths(chain).map((path) => path.map((link, index) => ({
-        link,
-        description: index > 0 ? getDescriptions(link)[0] : undefined,
-    }))),
-    ...getAlternativeRows(chain),
-];
+const getEvolutionRows = (chain: EvolutionLink): EvolutionStep[][] =>
+    getPaths(chain).flatMap((path) =>
+        path.slice(1).reduce<EvolutionStep[][]>((rows, link, index) => {
+            const descriptions = getDescriptions(link, path[index].species.name);
+            return rows.flatMap((row) =>
+                (descriptions.length ? descriptions : [undefined]).map((description) => [
+                    ...row, { link, description },
+                ]));
+        }, [[{ link: path[0] }]]));
 
 const isEvolutionLink = (value: unknown): value is EvolutionLink => {
     if (!value || typeof value !== 'object' || !('species' in value) ||
@@ -92,14 +91,15 @@ const isEvolutionLink = (value: unknown): value is EvolutionLink => {
         Array.isArray(value.evolves_to) && value.evolves_to.every(isEvolutionLink);
 };
 
-const EvolutionLine = ({ chainUrl, currentSpecies, onSelectPokemon }: Props) => {
-    const [chain, setChain] = useState<EvolutionLink>();
+const EvolutionLine = ({ chainUrl, currentSpecies, onSelectPokemon, onRowsChange }: Props) => {
+    const [rows, setRows] = useState<EvolutionStep[][]>();
     const [error, setError] = useState<string>();
     const [attempt, setAttempt] = useState(0);
 
     useEffect(() => {
         if (!chainUrl) return;
         const controller = new AbortController();
+        onRowsChange({ chainUrl, count: undefined });
         fetch(chainUrl, { signal: controller.signal })
             .then((response) => {
                 if (!response.ok) throw new Error(`Request failed (${response.status})`);
@@ -107,13 +107,15 @@ const EvolutionLine = ({ chainUrl, currentSpecies, onSelectPokemon }: Props) => 
             })
             .then((data: { chain: unknown }) => {
                 if (!isEvolutionLink(data.chain)) throw new Error('Invalid evolution chain');
-                setChain(data.chain);
+                const evolutionRows = getEvolutionRows(data.chain);
+                setRows(evolutionRows);
+                onRowsChange({ chainUrl, count: evolutionRows.length });
             })
             .catch((err: unknown) => {
                 if (!controller.signal.aborted) setError(err instanceof Error ? err.message : String(err));
             });
         return () => controller.abort();
-    }, [chainUrl, attempt]);
+    }, [chainUrl, attempt, onRowsChange]);
 
     return (
         <Box component="section" aria-label="Evolution line">
@@ -126,18 +128,15 @@ const EvolutionLine = ({ chainUrl, currentSpecies, onSelectPokemon }: Props) => 
                     Could not load evolution line: {error}
                 </Alert>
             )}
-            {chainUrl && !error && !chain && (
+            {chainUrl && !error && !rows && (
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 1 }}>
                     <CircularProgress size={18} />
                     <Typography variant="body2">Loading evolution line...</Typography>
                 </Box>
             )}
-            {chainUrl && !error && chain && (
+            {chainUrl && !error && rows && (
                 <Stack spacing={1} sx={{ mt: 1 }}>
-                    {chain.evolves_to.length === 0 && (
-                        <Typography variant="body2" color="text.secondary">This Pokémon does not evolve.</Typography>
-                    )}
-                    {getEvolutionRows(chain).map((row) => (
+                    {rows.map((row) => (
                         <Box key={JSON.stringify(row.map(({ link, description }) => [link.species.name, description]))} sx={{ display: 'flex', width: '100%', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-around', gap: 0.5 }}>
                             {row.map(({ link, description }, index) => {
                                 const id = link.species.url.match(/\/(\d+)\/?$/)?.[1];

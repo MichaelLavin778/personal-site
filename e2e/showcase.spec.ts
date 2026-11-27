@@ -116,7 +116,8 @@ test('description displays EV yield and species training data', async ({ page })
     await expect(valueFor('EV Yield')).toHaveText('None');
 });
 
-test('description displays breeding data in a separate right-hand card', async ({ page }) => {
+test('description displays breeding data below a single evolution line on desktop', async ({ page }) => {
+    await page.setViewportSize({ width: 1600, height: 1000 });
     await openMockedShowcase(page);
     await page.getByRole('tab', { name: 'Description' }).click();
     const panel = page.getByRole('tabpanel', { name: 'Description' });
@@ -128,6 +129,13 @@ test('description displays breeding data in a separate right-hand card', async (
     await expect(breedingCard.getByText('Egg Cycles', { exact: true })).toBeVisible();
     await expect(breedingCard.getByRole('region', { name: 'Evolution line' })).toHaveCount(0);
     await expect(rightColumn.getByRole('region', { name: 'Evolution line' })).toBeVisible();
+    await expect(rightColumn.getByText('Base Experience', { exact: true })).toHaveCount(0);
+    await expect(breedingCard.locator('xpath=preceding-sibling::*[1]'))
+        .toContainText('Evolution line');
+    const evolutionCard = panel.getByRole('region', { name: 'Evolution line' })
+        .locator('xpath=ancestor::*[contains(@class, "MuiPaper-root")][1]');
+    await expect(evolutionCard).toBeVisible();
+    await expect(evolutionCard.locator('xpath=../*')).toHaveCount(2);
     await expect(valueFor('Egg Groups')).toHaveText('Monster, Grass');
     await expect(valueFor('Gender Ratio')).toHaveText('87.5% male, 12.5% female');
     await expect(valueFor('Egg Cycles')).toHaveText('20');

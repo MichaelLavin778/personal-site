@@ -43,20 +43,84 @@ test('shows branching paths and evolution conditions from a final evolution', as
     const secondEevee = await centerX(line.getByRole('button', { name: 'Eevee' }).last());
     const vaporeon = await centerX(line.getByRole('button', { name: 'Vaporeon (current Pokémon)' }));
     const jolteon = await centerX(line.getByRole('button', { name: 'Jolteon' }));
-    const waterCondition = await centerX(line.getByText('Use Water Stone', { exact: true }).locator('xpath=..'));
-    const thunderCondition = await centerX(line.getByText('Use Thunder Stone', { exact: true }).locator('xpath=..'));
+    const waterCondition = await centerX(line.getByText('Water Stone', { exact: true }).locator('xpath=..'));
+    const thunderCondition = await centerX(line.getByText('Thunder Stone', { exact: true }).locator('xpath=..'));
     expect(firstEevee).toBeCloseTo(secondEevee, 0);
     expect(vaporeon).toBeCloseTo(jolteon, 0);
     expect(waterCondition).toBeCloseTo(thunderCondition, 0);
 });
 
-test('displays alternative evolution methods as separate parent-to-child rows', async ({ page }) => {
+test('groups each branching evolution with its alternative methods', async ({ page }) => {
+    await openMockedShowcase(page, { pokemon: 'vaporeon' });
+    const resource = (name: string) => ({ name, url: `https://pokeapi.co/api/v2/pokemon-species/${name}/` });
+    const evolution = (name: string, items: string[]) => ({
+        species: resource(name),
+        evolution_details: items.map((item) => ({ trigger: resource('use-item'), item: resource(item) })),
+        evolves_to: [],
+    });
+    await page.route('https://pokeapi.co/api/v2/evolution-chain/3/', async (route) => {
+        await route.fulfill({ json: { chain: {
+            species: resource('eevee'),
+            evolution_details: [],
+            evolves_to: [
+                evolution('vaporeon', ['water-stone', 'leaf-stone']),
+                evolution('jolteon', ['thunder-stone', 'ice-stone']),
+            ],
+        } } });
+    });
+    await page.getByRole('tab', { name: 'Description' }).click();
+    const line = page.getByRole('region', { name: 'Evolution line' });
+    const parents = line.getByRole('button', { name: 'Eevee', exact: true });
+    await expect(parents).toHaveCount(4);
+    const rows = await parents.locator('xpath=../..').allTextContents();
+    expect(rows.map((text) => text.replace(/\s+/g, ' '))).toEqual([
+        expect.stringContaining('Water Stone'),
+        expect.stringContaining('Leaf Stone'),
+        expect.stringContaining('Thunder Stone'),
+        expect.stringContaining('Ice Stone'),
+    ]);
+    await expect(parents.nth(1).locator('xpath=../..').getByRole('button', {
+        name: 'Vaporeon (current Pokémon)',
+    })).toBeVisible();
+    await expect(parents.nth(3).locator('xpath=../..').getByRole('button', { name: 'Jolteon' })).toBeVisible();
+    const breedingCard = page.getByText('Egg Groups', { exact: true })
+        .locator('xpath=ancestor::*[contains(@class, "MuiPaper-root")][1]');
+    await expect(breedingCard.locator('xpath=preceding-sibling::*[1]')).toContainText('Base Experience');
+});
+
+test('keeps breeding on the left when one evolution has alternative rows', async ({ page }) => {
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await openMockedShowcase(page, { pokemon: 'vaporeon' });
+    const resource = (name: string) => ({ name, url: `https://pokeapi.co/api/v2/pokemon-species/${name}/` });
+    await page.route('https://pokeapi.co/api/v2/evolution-chain/3/', async (route) => {
+        await route.fulfill({ json: { chain: {
+            species: resource('eevee'),
+            evolution_details: [],
+            evolves_to: [{
+                species: resource('vaporeon'),
+                evolution_details: ['water-stone', 'leaf-stone'].map((item) => ({
+                    trigger: resource('use-item'), item: resource(item),
+                })),
+                evolves_to: [],
+            }],
+        } } });
+    });
+    await page.getByRole('tab', { name: 'Description' }).click();
+    const line = page.getByRole('region', { name: 'Evolution line' });
+    await expect(line.getByRole('button', { name: 'Eevee' })).toHaveCount(2);
+    const breedingCard = page.getByText('Egg Groups', { exact: true })
+        .locator('xpath=ancestor::*[contains(@class, "MuiPaper-root")][1]');
+    await expect(breedingCard.locator('xpath=preceding-sibling::*[1]')).toContainText('Base Experience');
+});
+
+test('displays each combination of alternative methods as a complete evolution path', async ({ page }) => {
     await openMockedShowcase(page, { pokemon: 'vaporeon' });
     const resource = (name: string) => ({ name, url: `https://pokeapi.co/api/v2/pokemon-species/${name}/` });
     const levelAt = (name: string) => ({
         trigger: resource('level-up'),
         location: resource(name),
         near_special_rock: true,
+        required_pokemon_form: resource('eevee'),
     });
     const forest = levelAt('eterna-forest');
     await page.route('https://pokeapi.co/api/v2/evolution-chain/3/', async (route) => {
@@ -70,8 +134,13 @@ test('displays alternative evolution methods as separate parent-to-child rows', 
                     {
                         species: resource('ivysaur'),
                         evolution_details: [
-                            { trigger: resource('level-up'), min_level: 20 },
-                            { trigger: resource('use-item'), item: resource('leaf-stone') },
+                            { trigger: resource('level-up'), min_level: 20, required_pokemon_form: resource('vaporeon') },
+                            {
+                                trigger: resource('use-item'),
+                                item: resource('leaf-stone'),
+                                required_pokemon_form: resource('vaporeon-galar'),
+                            },
+                            { trigger: resource('level-up'), item: resource('sun-stone') },
                         ],
                         evolves_to: [],
                     },
@@ -86,17 +155,40 @@ test('displays alternative evolution methods as separate parent-to-child rows', 
     });
     await page.getByRole('tab', { name: 'Description' }).click();
     const line = page.getByRole('region', { name: 'Evolution line' });
-    const alternative = line.getByText('At Pinwheel Forest', { exact: true }).locator('xpath=../..');
-    await expect(alternative.getByRole('button', { name: 'Eevee' })).toBeVisible();
-    await expect(alternative.getByRole('button', { name: 'Vaporeon (current Pokémon)' })).toBeVisible();
-    await expect(alternative.getByRole('button', { name: 'Ivysaur' })).toHaveCount(0);
-    await expect(alternative).toContainText('Near a special rock');
-    const itemAlternative = line.getByText('Use Leaf Stone', { exact: true }).locator('xpath=../..');
+    const parents = line.getByRole('button', { name: 'Eevee', exact: true });
+    await expect(parents).toHaveCount(8);
+    const rows = parents.locator('xpath=../..');
+    const rowTexts = (await rows.allTextContents()).map((text) => text.replace(/\s+/g, ' '));
+    expect(rowTexts.map((text) => [
+        text.includes('Eterna Forest') ? 'Eterna' : 'Pinwheel',
+        text.includes('Ivysaur') ? 'Ivysaur' : 'Venusaur',
+        ['Level 20+', 'Leaf Stone', 'Sun Stone', 'Level 30+'].find((method) => text.includes(method)),
+    ])).toEqual([
+        ['Eterna', 'Ivysaur', 'Level 20+'],
+        ['Eterna', 'Ivysaur', 'Leaf Stone'],
+        ['Eterna', 'Ivysaur', 'Sun Stone'],
+        ['Pinwheel', 'Ivysaur', 'Level 20+'],
+        ['Pinwheel', 'Ivysaur', 'Leaf Stone'],
+        ['Pinwheel', 'Ivysaur', 'Sun Stone'],
+        ['Eterna', 'Venusaur', 'Level 30+'],
+        ['Pinwheel', 'Venusaur', 'Level 30+'],
+    ]);
+    for (const row of await rows.all()) {
+        await expect(row.getByRole('button', { name: 'Vaporeon (current Pokémon)' })).toBeVisible();
+        await expect(row).toContainText('Near a special rock');
+    }
+    await expect(line.getByText('From Eevee', { exact: true })).toHaveCount(0);
+    await expect(line.getByText('From Vaporeon', { exact: true })).toHaveCount(0);
+    const itemAlternative = line.getByText('Leaf Stone', { exact: true }).first().locator('xpath=../..');
+    await expect(itemAlternative.getByText('Use Item', { exact: true })).toBeVisible();
+    await expect(itemAlternative.getByText('Use Leaf Stone', { exact: true })).toHaveCount(0);
+    await expect(line.getByText('Use Sun Stone', { exact: true })).toHaveCount(2);
     await expect(itemAlternative.getByRole('button', { name: 'Vaporeon (current Pokémon)' })).toBeVisible();
     await expect(itemAlternative.getByRole('button', { name: 'Ivysaur' })).toBeVisible();
-    await expect(itemAlternative.getByRole('button', { name: 'Eevee' })).toHaveCount(0);
-    await expect(line.getByText('At Pinwheel Forest', { exact: true })).toHaveCount(1);
-    await expect(line.getByText('At Eterna Forest', { exact: true })).toHaveCount(2);
+    await expect(itemAlternative.getByRole('button', { name: 'Eevee' })).toBeVisible();
+    await expect(itemAlternative.getByText('From Galarian Vaporeon', { exact: true })).toBeVisible();
+    await expect(line.getByText('At Pinwheel Forest', { exact: true })).toHaveCount(4);
+    await expect(line.getByText('At Eterna Forest', { exact: true })).toHaveCount(4);
     await expect(line.getByText('OR', { exact: true })).toHaveCount(0);
 
     await itemAlternative.getByRole('button', { name: 'Ivysaur' }).click();
@@ -150,8 +242,55 @@ test('shows a single species when it has no evolutions', async ({ page }) => {
     await openMockedShowcase(page, { pokemon: 'charmander' });
     await page.getByRole('tab', { name: 'Description' }).click();
     const line = page.getByRole('region', { name: 'Evolution line' });
-    await expect(line).toContainText('This Pokémon does not evolve.');
     await expect(line.getByRole('button', { name: 'Charmander (current Pokémon)' })).toBeVisible();
+    await expect(line.getByRole('button')).toHaveCount(1);
+    await expect(line).not.toContainText('This Pokémon does not evolve.');
+});
+
+test('does not stretch a short evolution card to match the left column', async ({ page }) => {
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await openMockedShowcase(page, { pokemon: 'charmander' });
+    await page.getByRole('tab', { name: 'Description' }).click();
+    const line = page.getByRole('region', { name: 'Evolution line' });
+    await expect(line.getByRole('button', { name: 'Charmander (current Pokémon)' })).toBeVisible();
+    const card = line.locator('xpath=ancestor::*[contains(@class, "MuiPaper-root")][1]');
+    const leftColumn = page.getByText('Base Experience', { exact: true })
+        .locator('xpath=ancestor::*[contains(@class, "MuiPaper-root")][1]/..');
+    const lineBox = await line.boundingBox();
+    const cardBox = await card.boundingBox();
+    const leftBox = await leftColumn.boundingBox();
+    expect(lineBox).not.toBeNull();
+    expect(cardBox).not.toBeNull();
+    expect(leftBox).not.toBeNull();
+    expect(leftBox!.height).toBeGreaterThan(cardBox!.height);
+    expect(cardBox!.y + cardBox!.height - (lineBox!.y + lineBox!.height)).toBeCloseTo(16, 0);
+});
+
+test('moves the breeding card according to evolution rows and screen width', async ({ page }) => {
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await openMockedShowcase(page, { pokemon: 'ivysaur' });
+    await page.getByRole('tab', { name: 'Description' }).click();
+    const line = page.getByRole('region', { name: 'Evolution line' });
+    const breedingCard = page.getByText('Egg Groups', { exact: true })
+        .locator('xpath=ancestor::*[contains(@class, "MuiPaper-root")][1]');
+    const previousCard = breedingCard.locator('xpath=preceding-sibling::*[1]');
+
+    await expect(line.getByRole('button', { name: 'Ivysaur (current Pokémon)' })).toBeVisible();
+    await expect(previousCard).toContainText('Evolution line');
+    await page.setViewportSize({ width: 800, height: 1000 });
+    await expect(previousCard).toContainText('Base Experience');
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await expect(previousCard).toContainText('Evolution line');
+
+    await getPokemonSelector(page).fill('vaporeon');
+    await page.getByRole('option', { name: 'Vaporeon', exact: true }).click();
+    await expect(line.getByRole('button', { name: 'Jolteon' })).toBeVisible();
+    await expect(previousCard).toContainText('Base Experience');
+
+    await getPokemonSelector(page).fill('charmander');
+    await page.getByRole('option', { name: 'Charmander', exact: true }).click();
+    await expect(line.getByRole('button', { name: 'Charmander (current Pokémon)' })).toBeVisible();
+    await expect(previousCard).toContainText('Evolution line');
 });
 
 test('switches to the selected species chain without showing the previous chain', async ({ page }) => {

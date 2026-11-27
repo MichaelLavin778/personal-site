@@ -109,6 +109,8 @@ test('mobile evolution paths fit the viewport and navigate', async ({ page }) =>
     const eggGroups = page.getByText('Egg Groups', { exact: true });
     await expect(eggGroups).toBeVisible();
     await expectWithinViewport(eggGroups.locator('xpath=ancestor::*[contains(@class, "MuiPaper-root")][1]'));
+    await expect(eggGroups.locator('xpath=ancestor::*[contains(@class, "MuiPaper-root")][1]/preceding-sibling::*[1]'))
+        .toContainText('Base Experience');
     await jolteon.click();
     await expectSearchParam(page, 'pokemon', 'jolteon');
     await expect(line.getByRole('button', { name: 'Jolteon (current Pokémon)' })).toBeVisible();
@@ -127,15 +129,21 @@ test('mobile evolution alternatives have separate rows within the viewport', asy
                     { trigger: species('level-up'), location: species('eterna-forest') },
                     { trigger: species('use-item'), item: species('leaf-stone') },
                 ],
-                evolves_to: [],
+                evolves_to: [{
+                    species: species('ivysaur'),
+                    evolution_details: [{ trigger: species('level-up'), min_level: 20 }],
+                    evolves_to: [],
+                }],
             }],
         } } });
     });
     await page.getByRole('tab', { name: 'Description' }).click();
     const line = page.getByRole('region', { name: 'Evolution line' });
-    const row = line.getByText('Use Leaf Stone', { exact: true }).locator('xpath=../..');
+    const row = line.getByText('Leaf Stone', { exact: true }).locator('xpath=../..');
     await expect(row.getByRole('button', { name: 'Eevee' })).toBeVisible();
     await expect(row.getByRole('button', { name: 'Vaporeon (current Pokémon)' })).toBeVisible();
+    await expect(row.getByRole('button', { name: 'Ivysaur' })).toBeVisible();
+    await expect(row.getByText('Level 20+', { exact: true })).toBeVisible();
     await expectWithinViewport(row);
     await expect(line.getByText('OR', { exact: true })).toHaveCount(0);
 });
