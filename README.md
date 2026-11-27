@@ -3,6 +3,13 @@
 The Pokémon showcase supports `?pokemon=ivysaur&tab=description` links. The `tab` parameter accepts
 `battle` or `description`; Battle is the default when it is missing or unrecognized.
 Selecting a different Pokémon adds a browser history entry; switching tabs updates the current entry.
+Previous and Next follow the dropdown's order, including selectable forms.
+The dropdown includes regional varieties (Alolan, Galarian, Hisuian, and Paldean), Mega evolutions,
+and Gigantamax forms. Form selections use the variety's sprites and battle data with its species'
+description data. Evolution paths show the actual source and evolved forms and exclude paths
+that require a different form of the selected Pokémon. Mega and Gigantamax transformations are
+shown as separate, labeled branches from the normal form, not as permanent species evolutions.
+Alternative evolution methods remain separate full paths, including Mega and Gigantamax branches.
 
 ## Environment URLs
 

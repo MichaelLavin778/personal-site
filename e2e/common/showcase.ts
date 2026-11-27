@@ -53,7 +53,37 @@ const pokemonNames = [
     'eevee',
     'vaporeon',
     'jolteon',
+    'voltorb',
+    'electrode',
+    'exeggcute',
+    'exeggutor',
+    'zigzagoon',
+    'linoone',
+    'obstagoon',
+    'charizard',
+    'gastly',
+    'haunter',
+    'gengar',
 ];
+
+const pokemonForms: Record<string, { species: string; id: number }> = {
+    'voltorb-hisui': { species: 'voltorb', id: 10231 },
+    'electrode-hisui': { species: 'electrode', id: 10232 },
+    'exeggutor-alola': { species: 'exeggutor', id: 10114 },
+    'zigzagoon-galar': { species: 'zigzagoon', id: 10161 },
+    'linoone-galar': { species: 'linoone', id: 10162 },
+    'charizard-mega-x': { species: 'charizard', id: 10034 },
+    'charizard-mega-y': { species: 'charizard', id: 10035 },
+    'charizard-gmax': { species: 'charizard', id: 10196 },
+    'gengar-mega': { species: 'gengar', id: 10038 },
+    'gengar-gmax': { species: 'gengar', id: 10202 },
+};
+
+const pokemonResource = (name: string) => {
+    const form = pokemonForms[name];
+    return form && /-(mega|gmax)/.test(name)
+        ? { name, url: `${API_ROOT}/pokemon/${form.id}/` } : apiItem('pokemon', name);
+};
 
 const pokemonTypeNames = [
     'normal',
@@ -217,11 +247,20 @@ const makePokemonVariant = (name: string, index: number) => ({
 const pokemonVariantsByName = new Map(
     pokemonNames.map((name, index) => [name, makePokemonVariant(name, index)])
 );
+for (const [name, { species, id }] of Object.entries(pokemonForms)) {
+    pokemonVariantsByName.set(name, {
+        ...makePokemonVariant(name, id - 1),
+        species: apiItem('pokemon-species', species),
+    });
+}
 
 const evolutionChainId = (name: string) => {
     if (['bulbasaur', 'ivysaur', 'venusaur'].includes(name)) return '1';
     if (['pikachu', 'raichu'].includes(name)) return '2';
     if (['eevee', 'vaporeon', 'jolteon'].includes(name)) return '3';
+    if (['voltorb', 'electrode'].includes(name)) return '4';
+    if (['exeggcute', 'exeggutor'].includes(name)) return '5';
+    if (['zigzagoon', 'linoone', 'obstagoon'].includes(name)) return '6';
     return name;
 };
 
@@ -243,10 +282,11 @@ const makePokemonSpecies = (name: string, index: number) => ({
     egg_groups: (eggGroups[name] ?? ['monster', 'plant']).map((group) => apiItem('egg-group', group)),
     hatch_counter: name in hatchCounters ? hatchCounters[name] : 20,
     id: index + 1,
-    varieties: [{
-        is_default: true,
-        pokemon: apiItem('pokemon', name),
-    }],
+    varieties: [
+        { is_default: true, pokemon: apiItem('pokemon', name) },
+        ...Object.entries(pokemonForms).filter(([, form]) => form.species === name)
+            .map(([form]) => ({ is_default: false, pokemon: pokemonResource(form) })),
+    ],
 });
 
 const pokemonSpeciesByName = new Map(
@@ -269,6 +309,35 @@ const evolutionChains: Record<string, object> = {
         evolutionLink('vaporeon', [], [itemEvolution('water-stone')]),
         evolutionLink('jolteon', [], [itemEvolution('thunder-stone')]),
     ]),
+    '4': evolutionLink('voltorb', [evolutionLink('electrode', [], [
+        levelEvolution(30),
+        {
+            ...itemEvolution('leaf-stone'),
+            required_pokemon_form: apiItem('pokemon-form', 'voltorb-hisui'),
+            evolved_pokemon_form: apiItem('pokemon-form', 'electrode-hisui'),
+        },
+    ])]),
+    '5': evolutionLink('exeggcute', [evolutionLink('exeggutor', [], [
+        itemEvolution('leaf-stone'),
+        {
+            ...itemEvolution('leaf-stone'),
+            region: apiItem('region', 'alola'),
+            evolved_pokemon_form: apiItem('pokemon-form', 'exeggutor-alola'),
+        },
+    ])]),
+    '6': evolutionLink('zigzagoon', [evolutionLink('linoone', [
+        evolutionLink('obstagoon', [], [{
+            ...levelEvolution(35),
+            required_pokemon_form: apiItem('pokemon-form', 'linoone-galar'),
+        }]),
+    ], [
+        levelEvolution(20),
+        {
+            ...levelEvolution(20),
+            required_pokemon_form: apiItem('pokemon-form', 'zigzagoon-galar'),
+            evolved_pokemon_form: apiItem('pokemon-form', 'linoone-galar'),
+        },
+    ])]),
 };
 
 const makeMove = (move: MoveFixture, index: number) => ({
@@ -348,6 +417,23 @@ export const mockShowcaseApi = async (page: Page) => {
             return;
         }
 
+        if (pathname === '/api/v2/pokemon') {
+            await route.fulfill({ json: { results: [
+                ...pokemonNames, ...Object.keys(pokemonForms), 'pikachu-cosplay',
+            ].map((name) => pokemonResource(name)) } });
+            return;
+        }
+        const formName = getResourceName(pathname, 'pokemon-form');
+        if (formName && pokemonForms[formName]) {
+            await route.fulfill({ json: {
+                pokemon: apiItem('pokemon', formName),
+                sprites: {
+                    front_default: `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${pokemonForms[formName].id}.png`,
+                },
+            } });
+            return;
+        }
+
         if (pathname === '/api/v2/generation') {
             await route.fulfill({
                 json: {
@@ -375,6 +461,11 @@ export const mockShowcaseApi = async (page: Page) => {
         }
 
         const pokemonName = getResourceName(pathname, 'pokemon');
+        const numericForm = Object.entries(pokemonForms).find(([, form]) => String(form.id) === pokemonName)?.[0];
+        if (numericForm) {
+            await route.fulfill({ json: pokemonVariantsByName.get(numericForm)! });
+            return;
+        }
         if (pokemonName && pokemonVariantsByName.has(pokemonName)) {
             await route.fulfill({ json: pokemonVariantsByName.get(pokemonName)! });
             return;

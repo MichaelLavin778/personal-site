@@ -4,7 +4,7 @@ import { toTitleCase } from "./common";
 const getPokemonLabel = (name: string) => {
     // Megas
     if (name.includes('-mega')) {
-        const base = toTitleCase(name.replace('mega', '').replaceAll('-', ' ').trim());
+        const base = toTitleCase(name.replace(/-mega(?=-|$)/, '').replaceAll('-', ' ').trim());
         return `Mega ${base}`;
     }
 
@@ -36,6 +36,12 @@ const getPokemonLabel = (name: string) => {
     if (name.includes('-hisui')) {
         const base = toTitleCase(name.replace('hisui', '').replaceAll('-', ' ').trim());
         return `Hisuian ${base}`;
+    }
+
+    // Paldean Forms
+    if (name.includes('-paldea')) {
+        const base = toTitleCase(name.replace('paldea', '').replaceAll('-', ' ').trim());
+        return `Paldean ${base}`;
     }
 
     // Totems

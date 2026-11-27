@@ -263,9 +263,10 @@ const PokemonDetails = ({ pokemon, pokemonName, species, onSelectPokemon, select
                                                 <Skeleton variant="rounded" height={96} sx={{ mt: 1 }} />
                                             </Box>
                                         ) : <EvolutionLine
-                                            key={species?.evolution_chain?.url ?? species?.name}
+                                            key={`${species?.evolution_chain?.url}-${pokemonName}`}
                                             chainUrl={species?.evolution_chain?.url}
                                             currentSpecies={species?.name}
+                                            currentPokemon={pokemonName}
                                             onSelectPokemon={onSelectPokemon}
                                         />}
                                     </Grid>

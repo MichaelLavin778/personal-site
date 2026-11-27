@@ -9,9 +9,9 @@ import { useAppDispatch, useAppSelector } from "../../hooks/hooks";
 import { useElementRect } from "../../hooks/useElementRect";
 import { useViewportSize } from "../../hooks/useViewportSize";
 import { headerFooterPaddingPx } from "../../model/common";
-import type { Pokemon } from "../../model/Pokemon";
+import type { PokemonItemSimple } from "../../model/PokemonVariant";
 import { loadAllPokemonMoves } from "../../state/pokemonMovesSlice";
-import { getDefaultPokemonVariant, getNextPokemon, getPokemon, getPokemonList, getPreviousPokemon, loadPokemon, loadPokemonVariant } from "../../state/pokemonSlice";
+import { getDefaultPokemonVariant, getNextPokemon, getPokemon, getPokemonOptions, getPreviousPokemon, loadPokemon, loadPokemonVariant } from "../../state/pokemonSlice";
 import PokemonDetails, { type PokemonDetailsTab } from "./PokemonDetails";
 import PokemonNavigationButton from "./PokemonNavigationButton";
 import ShowcaseContainer from "./ShowcaseContainer";
@@ -21,7 +21,7 @@ const ShowcaseBody = () => {
 	const navigate = useNavigate();
 	const dispatch = useAppDispatch();
 
-	const pokemonList = useAppSelector(getPokemonList);
+	const pokemonList = useAppSelector(getPokemonOptions);
 	const currentPokemonName = getPokemonNameFromSearch(location.search);
 	const selectedTab: PokemonDetailsTab = new URLSearchParams(location.search).get('tab') === 'description'
 		? 'description'
@@ -155,7 +155,7 @@ const ShowcaseBody = () => {
 								/>
 							</Box>
 							<Box sx={{ gridArea: 'selector', display: 'flex', gap: 1, minWidth: 0 }}>
-								<Autocomplete<Pokemon, false, boolean, false>
+								<Autocomplete<PokemonItemSimple, false, boolean, false>
 									options={pokemonList}
 									clearOnBlur={true}
 									getOptionLabel={(option) => {
@@ -178,7 +178,8 @@ const ShowcaseBody = () => {
 											}}
 										/>
 									)}
-									value={currentPokemon ?? null}
+									value={pokemonList.find((pokemon) => pokemon.name === currentPokemonName) ?? null}
+									isOptionEqualToValue={(option, value) => option.name === value.name}
 									disableClearable={true}
 									onChange={(_event, value) => {
 										const name = typeof value === 'string' ? value : value?.name;

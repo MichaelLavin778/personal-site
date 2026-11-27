@@ -1,6 +1,175 @@
 import { expect, test } from '@playwright/test';
 import { expectSearchParam, getPokemonSelector, openMockedShowcase } from './common/showcase';
 
+test('offers regional, Mega and Gigantamax varieties in the dropdown', async ({ page }) => {
+    await openMockedShowcase(page, { pokemon: 'exeggcute' });
+    await page.getByRole('button', { name: 'Open', exact: true }).click();
+    const options = page.getByRole('listbox');
+    await expect(options.getByRole('option', { name: 'Exeggutor', exact: true })).toBeVisible();
+    await expect(options.getByRole('option', { name: 'Alolan Exeggutor', exact: true })).toBeVisible();
+    await expect(options.getByRole('option', { name: 'Mega Charizard X', exact: true })).toBeVisible();
+    await expect(options.getByRole('option', { name: 'G-Max Charizard', exact: true })).toBeVisible();
+    await expect(options.getByRole('option', { name: 'Pikachu Cosplay', exact: true })).toHaveCount(0);
+    await options.getByRole('option', { name: 'Alolan Exeggutor', exact: true }).click();
+    await expectSearchParam(page, 'pokemon', 'exeggutor-alola');
+    await expect(getPokemonSelector(page)).toHaveValue('Alolan Exeggutor');
+    await page.reload();
+    await expect(getPokemonSelector(page)).toHaveValue('Alolan Exeggutor');
+    await expect(page.getByRole('tabpanel', { name: 'Battle' })).toHaveAttribute('aria-busy', 'false');
+});
+
+test('shows Mega and Gigantamax branches with complete paths and navigable sprites', async ({ page }) => {
+    await openMockedShowcase(page, { pokemon: 'charizard' });
+    const species = (name: string, id: number) => ({
+        name, url: `https://pokeapi.co/api/v2/pokemon-species/${id}/`,
+    });
+    await page.route('https://pokeapi.co/api/v2/evolution-chain/charizard/', async (route) => {
+        await route.fulfill({ json: { chain: {
+            species: species('charmander', 4), evolution_details: [],
+            evolves_to: [{
+                species: species('charizard', 6), evolves_to: [],
+                evolution_details: [{ trigger: { name: 'level-up' }, min_level: 36 }],
+            }],
+        } } });
+    });
+    await page.getByRole('tab', { name: 'Description' }).click();
+    const line = page.getByRole('region', { name: 'Evolution line' });
+    await expect(line.getByRole('button', { name: 'Charmander', exact: true })).toHaveCount(3);
+    for (const [name, id, trigger] of [
+        ['Mega Charizard X', '10034', 'Mega Evolution'],
+        ['Mega Charizard Y', '10035', 'Mega Evolution'],
+        ['G-Max Charizard', '10196', 'Gigantamax'],
+    ]) {
+        const form = line.getByRole('button', { name, exact: true });
+        await expect(form.locator('img')).toHaveAttribute('src', new RegExp(`/${id}\\.png$`));
+        const row = form.locator('xpath=../..');
+        await expect(row.getByRole('button', { name: 'Charmander', exact: true })).toBeVisible();
+        await expect(row.getByRole('button', { name: 'Charizard (current Pokémon)' })).toBeVisible();
+        await expect(row.getByText(trigger, { exact: true })).toBeVisible();
+    }
+    await line.getByRole('button', { name: 'Mega Charizard X', exact: true }).click();
+    await expectSearchParam(page, 'pokemon', 'charizard-mega-x');
+    await expect(line.getByRole('button', { name: 'Mega Charizard X (current Pokémon)' })).toBeVisible();
+    await expect(line.getByRole('button', { name: 'Charmander', exact: true })).toBeVisible();
+    await page.reload();
+    await expect(getPokemonSelector(page)).toHaveValue('Mega Charizard X');
+    await expect(line.getByRole('button', { name: 'Mega Charizard X (current Pokémon)' })).toBeVisible();
+    await getPokemonSelector(page).fill('g-max charizard');
+    await page.getByRole('option', { name: 'G-Max Charizard', exact: true }).click();
+    await expectSearchParam(page, 'pokemon', 'charizard-gmax');
+    await expect(line.getByRole('button', { name: 'G-Max Charizard (current Pokémon)' })).toBeVisible();
+});
+
+test('keeps Gengar evolution methods separate without shorter transformation duplicates', async ({ page }) => {
+    await openMockedShowcase(page, { pokemon: 'gengar' });
+    await page.route('https://pokeapi.co/api/v2/evolution-chain/gengar/', async (route) => {
+        await route.fulfill({ json: { chain: {
+            species: { name: 'gastly', url: 'https://pokeapi.co/api/v2/pokemon-species/92/' },
+            evolution_details: [],
+            evolves_to: [{
+                species: { name: 'haunter', url: 'https://pokeapi.co/api/v2/pokemon-species/93/' },
+                evolution_details: [{ trigger: { name: 'level-up' }, min_level: 25 }],
+                evolves_to: [{
+                    species: { name: 'gengar', url: 'https://pokeapi.co/api/v2/pokemon-species/94/' },
+                    evolves_to: [],
+                    evolution_details: [
+                        { trigger: { name: 'trade' } },
+                        { trigger: { name: 'use-item' }, item: { name: 'linking-cord' } },
+                    ],
+                }],
+            }],
+        } } });
+    });
+    await page.getByRole('tab', { name: 'Description' }).click();
+    const line = page.getByRole('region', { name: 'Evolution line' });
+    const parents = line.getByRole('button', { name: 'Gastly', exact: true });
+    await expect(parents).toHaveCount(4);
+    for (const row of await parents.locator('xpath=../..').all()) {
+        await expect(row.getByRole('button')).toHaveCount(4);
+        await expect(row.getByText('Trade', { exact: true }).or(
+            row.getByText('Linking Cord', { exact: true }),
+        )).toHaveCount(1);
+    }
+    await expect(line.getByText('OR', { exact: true })).toHaveCount(0);
+    await expect(line.getByText('Trade', { exact: true })).toHaveCount(2);
+    await expect(line.getByText('Linking Cord', { exact: true })).toHaveCount(2);
+    await expect(line.getByRole('button', { name: 'Mega Gengar', exact: true })).toHaveCount(2);
+    await expect(line.getByRole('button', { name: 'G-Max Gengar', exact: true })).toHaveCount(2);
+});
+
+test('previous and next follow dropdown order through normal, Mega, G-Max and regional forms', async ({ page }) => {
+    await openMockedShowcase(page, { pokemon: 'gengar' });
+    await page.getByRole('button', { name: 'Next Pokemon: Mega Gengar', exact: true }).click();
+    await expectSearchParam(page, 'pokemon', 'gengar-mega');
+    await expect(getPokemonSelector(page)).toHaveValue('Mega Gengar');
+    await page.getByRole('button', { name: 'Next Pokemon: G-Max Gengar', exact: true }).click();
+    await expectSearchParam(page, 'pokemon', 'gengar-gmax');
+    await expect(getPokemonSelector(page)).toHaveValue('G-Max Gengar');
+    await expect(page.getByRole('button', { name: 'Next Pokemon unavailable' })).toBeDisabled();
+    await page.reload();
+    await page.getByRole('button', { name: 'Previous Pokemon: Mega Gengar', exact: true }).click();
+    await expectSearchParam(page, 'pokemon', 'gengar-mega');
+    await page.getByRole('button', { name: 'Previous Pokemon: Gengar', exact: true }).click();
+    await expectSearchParam(page, 'pokemon', 'gengar');
+    await page.getByRole('button', { name: 'Previous Pokemon: Haunter', exact: true }).click();
+    await expectSearchParam(page, 'pokemon', 'haunter');
+    await openMockedShowcase(page, { pokemon: 'voltorb' });
+    await page.getByRole('button', { name: 'Next Pokemon: Hisuian Voltorb', exact: true }).click();
+    await expectSearchParam(page, 'pokemon', 'voltorb-hisui');
+    await page.getByRole('button', { name: 'Next Pokemon: Electrode', exact: true }).click();
+    await expectSearchParam(page, 'pokemon', 'electrode');
+});
+
+test('shows both Exeggcute outcomes with the regional name and sprite', async ({ page }) => {
+    await openMockedShowcase(page, { pokemon: 'exeggcute' });
+    await page.getByRole('tab', { name: 'Description' }).click();
+    const line = page.getByRole('region', { name: 'Evolution line' });
+    await expect(line.getByRole('button', { name: 'Exeggcute (current Pokémon)' })).toHaveCount(2);
+    await expect(line.getByRole('button', { name: 'Exeggutor', exact: true })).toBeVisible();
+    const alolan = line.getByRole('button', { name: 'Alolan Exeggutor', exact: true });
+    await expect(alolan.locator('img')).toHaveAttribute('src', /\/10114\.png$/);
+    await expect(line).not.toContainText('To Alolan Exeggutor');
+    await alolan.click();
+    await expectSearchParam(page, 'pokemon', 'exeggutor-alola');
+    await expect(line.getByRole('button', { name: 'Alolan Exeggutor (current Pokémon)' })).toBeVisible();
+    await expect(line.getByRole('button', { name: 'Exeggutor', exact: true })).toHaveCount(0);
+    await expect(line.getByRole('button', { name: 'Exeggcute', exact: true })).toBeVisible();
+    await page.goBack();
+    await expect(line.getByRole('button', { name: 'Exeggcute (current Pokémon)' })).toHaveCount(2);
+});
+
+test('keeps normal and Hisuian Voltorb evolution paths separate', async ({ page }) => {
+    await openMockedShowcase(page, { pokemon: 'voltorb' });
+    await page.getByRole('tab', { name: 'Description' }).click();
+    const line = page.getByRole('region', { name: 'Evolution line' });
+    await expect(line.getByRole('button', { name: 'Voltorb (current Pokémon)' })).toBeVisible();
+    await expect(line.getByRole('button', { name: 'Electrode', exact: true })).toBeVisible();
+    await expect(line.getByRole('button', { name: /Hisuian/ })).toHaveCount(0);
+    await getPokemonSelector(page).fill('hisuian voltorb');
+    await page.getByRole('option', { name: 'Hisuian Voltorb', exact: true }).click();
+    await expect(line.getByRole('button', { name: 'Hisuian Voltorb (current Pokémon)' })).toBeVisible();
+    await expect(line.getByRole('button', { name: 'Hisuian Electrode', exact: true }).locator('img'))
+        .toHaveAttribute('src', /\/10232\.png$/);
+    await expect(line.getByRole('button', { name: 'Electrode', exact: true })).toHaveCount(0);
+    await expect(line).not.toContainText('From Hisuian Voltorb');
+    await expect(line).not.toContainText('To Hisuian Electrode');
+    await page.reload();
+    await expect(line.getByRole('button', { name: 'Hisuian Voltorb (current Pokémon)' })).toBeVisible();
+});
+
+test('ends the normal path where only the regional form can evolve further', async ({ page }) => {
+    await openMockedShowcase(page, { pokemon: 'zigzagoon' });
+    await page.getByRole('tab', { name: 'Description' }).click();
+    const line = page.getByRole('region', { name: 'Evolution line' });
+    await expect(line.getByRole('button', { name: 'Linoone', exact: true })).toBeVisible();
+    await expect(line.getByRole('button', { name: 'Obstagoon', exact: true })).toHaveCount(0);
+    await getPokemonSelector(page).fill('galarian zigzagoon');
+    await page.getByRole('option', { name: 'Galarian Zigzagoon', exact: true }).click();
+    await expect(line.getByRole('button', { name: 'Galarian Zigzagoon (current Pokémon)' })).toBeVisible();
+    await expect(line.getByRole('button', { name: 'Galarian Linoone', exact: true })).toBeVisible();
+    await expect(line.getByRole('button', { name: 'Obstagoon', exact: true })).toBeVisible();
+});
+
 test('loads the complete evolution line from a middle member and navigates to another', async ({ page }) => {
     await openMockedShowcase(page, { pokemon: 'ivysaur' });
     await page.getByRole('tab', { name: 'Description' }).click();
@@ -138,7 +307,7 @@ test('displays each combination of alternative methods as a complete evolution p
                             {
                                 trigger: resource('use-item'),
                                 item: resource('leaf-stone'),
-                                required_pokemon_form: resource('vaporeon-galar'),
+                                required_pokemon_form: resource('vaporeon'),
                             },
                             { trigger: resource('level-up'), item: resource('sun-stone') },
                         ],
@@ -186,7 +355,7 @@ test('displays each combination of alternative methods as a complete evolution p
     await expect(itemAlternative.getByRole('button', { name: 'Vaporeon (current Pokémon)' })).toBeVisible();
     await expect(itemAlternative.getByRole('button', { name: 'Ivysaur' })).toBeVisible();
     await expect(itemAlternative.getByRole('button', { name: 'Eevee' })).toBeVisible();
-    await expect(itemAlternative.getByText('From Galarian Vaporeon', { exact: true })).toBeVisible();
+    await expect(itemAlternative.getByText('From Galarian Vaporeon', { exact: true })).toHaveCount(0);
     await expect(line.getByText('At Pinwheel Forest', { exact: true })).toHaveCount(4);
     await expect(line.getByText('At Eterna Forest', { exact: true })).toHaveCount(4);
     await expect(line.getByText('OR', { exact: true })).toHaveCount(0);

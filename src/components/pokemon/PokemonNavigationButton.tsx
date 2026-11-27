@@ -2,11 +2,11 @@ import NavigateBeforeIcon from "@mui/icons-material/NavigateBefore";
 import NavigateNextIcon from "@mui/icons-material/NavigateNext";
 import { Box, Button, Typography } from "@mui/material";
 import getPokemonLabel from "../../helpers/PokemonLabel";
-import type { Pokemon } from "../../model/Pokemon";
+import type { PokemonItemSimple } from "../../model/PokemonVariant";
 
 type PokemonNavigationButtonProps = {
 	direction: 'previous' | 'next';
-	pokemon: Pokemon | undefined;
+	pokemon: PokemonItemSimple | undefined;
 	onClick: () => void;
 }
 
