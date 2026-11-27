@@ -363,6 +363,7 @@ const Moves = ({ moves, loading, lefColBottom }: MovesProps) => {
         if (row) {
             params.set('move', row.rawName);
             params.delete('ability');
+            params.delete('item');
         } else
             params.delete('move');
 

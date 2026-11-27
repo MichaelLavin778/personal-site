@@ -40,6 +40,23 @@ const swipeLeft = async (locator: Locator) => {
     });
 };
 
+test('mobile item modal stacks details and wild holders and supports swipe navigation', async ({ page }) => {
+    await openMockedShowcase(page, { pokemon: 'bulbasaur', tab: 'description' });
+    await page.getByRole('button', { name: 'Open item info for Oran Berry' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByText('oran-berry has fixture flavor text.')).toBeVisible();
+    await expectWithinViewport(dialog);
+    const details = await dialog.getByText('Short effect', { exact: true }).boundingBox();
+    const holders = await dialog.getByText('Pokémon that hold Oran Berry in the wild').boundingBox();
+    expect(holders!.y).toBeGreaterThan(details!.y);
+    await expect(dialog.getByLabel('Go to Ivysaur showcase page')).toBeVisible();
+    await swipeLeft(dialog.locator('.MuiDialogContent-root'));
+    await expectSearchParam(page, 'item', 'miracle-seed');
+    await expect(dialog.getByText('No known Pokémon hold Miracle Seed in the wild.')).toBeVisible();
+    await dialog.getByRole('button', { name: 'close item info' }).click();
+    await expect(dialog).toBeHidden();
+});
+
 test('mobile header uses drawer navigation and footer carousel controls', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByText('FULL-STACK DEVELOPER')).toBeVisible();

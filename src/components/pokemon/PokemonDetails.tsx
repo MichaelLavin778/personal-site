@@ -1,13 +1,15 @@
-import { Box, Grid, Skeleton, Tab, Tabs, Typography } from "@mui/material";
+import { Box, Grid, Link, Skeleton, Tab, Tabs, Typography } from "@mui/material";
 import { blue, pink } from "@mui/material/colors";
-import { type Dispatch } from "react";
+import { type Dispatch, Fragment, useCallback, useMemo } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { toTitleCase } from "../../helpers/common";
 import type { Pokemon } from "../../model/Pokemon";
-import type { PokemonVariant } from "../../model/PokemonVariant";
+import type { PokemonItemSimple, PokemonVariant } from "../../model/PokemonVariant";
 import FullPaper from "../FullPaper";
 import BattleInfo from "./BattleInfo";
 import Cries from "./Cries";
 import EvolutionLine from "./EvolutionLine";
+import ItemModal from "./ItemModal";
 import PokemonSprites from "./PokemonSprites";
 
 type PokemonProps = {
@@ -57,8 +59,22 @@ const PokemonDetails = ({ pokemon, pokemonName, species, onSelectPokemon, select
     //     : '';
 
     const speciesLoading = !species?.id;
-    const heldItemNames = (pokemon?.held_items ?? [])
-        .map(({ item }) => toTitleCase(item.name.replace(/-/g, ' ')));
+    const location = useLocation();
+    const navigate = useNavigate();
+    const heldItems = useMemo(() => [...new Map((pokemon?.held_items ?? [])
+        .map(({ item }) => [item.name, item])).values()], [pokemon?.held_items]);
+    const itemParam = new URLSearchParams(location.search).get('item');
+    const selectedItem = heldItems.find((item) => item.name === itemParam ||
+        item.url.split('/').filter(Boolean).at(-1) === itemParam) ?? null;
+    const setItem = useCallback((item: PokemonItemSimple | null) => {
+        const params = new URLSearchParams(location.search);
+        if (item) {
+            params.set('item', item.name);
+            params.delete('ability');
+            params.delete('move');
+        } else params.delete('item');
+        navigate({ pathname: location.pathname, search: `?${params.toString()}`, hash: location.hash }, { replace: true });
+    }, [location.hash, location.pathname, location.search, navigate]);
     const evYield = pokemon?.stats
         ?.filter(({ effort }) => effort > 0)
         .map(({ effort, stat }) =>
@@ -67,7 +83,6 @@ const PokemonDetails = ({ pokemon, pokemonName, species, onSelectPokemon, select
     const evYieldText = pokemon?.stats?.length ? evYield?.join(', ') || 'None' : '-';
     const eggGroups = species?.egg_groups?.map(({ name }) => eggGroupLabels[name] ?? toTitleCase(name.replace(/-/g, ' ')));
     const growthRate = species?.growth_rate ? toTitleCase(species.growth_rate.name.replace(/-/g, ' ')) : '-';
-    const heldItems = heldItemNames.length > 0 ? heldItemNames.join(', ') : '-';
     return (
         <Grid container={true} spacing={2} alignItems="flex-start">
             {/* Sprites */}
@@ -219,7 +234,26 @@ const PokemonDetails = ({ pokemon, pokemonName, species, onSelectPokemon, select
                                         <Box>
                                             <Typography component="span" variant="caption" color="textSecondary">Held Items</Typography>
                                         </Box>
-                                        <Typography>{pokemon ? heldItems : <Skeleton width={100} />}</Typography>
+                                        {!pokemon && <Skeleton width={100} />}
+                                        {pokemon && (
+                                            <Typography>
+                                                {heldItems.length ? heldItems.map((item, index) => {
+                                                    const label = toTitleCase(item.name.replaceAll('-', ' '));
+                                                    return (
+                                                        <Fragment key={item.name}>
+                                                            {index > 0 && ', '}
+                                                            <Link
+                                                                component="button"
+                                                                type="button"
+                                                                onClick={() => setItem(item)}
+                                                                aria-label={`Open item info for ${label}`}
+                                                                sx={{ color: 'textPrimary', textDecoration: 'none', verticalAlign: 'baseline', '&:hover': { textDecoration: 'underline' } }}
+                                                            >{label}</Link>
+                                                        </Fragment>
+                                                    );
+                                                }) : '-'}
+                                            </Typography>
+                                        )}
                                     </Grid>
                                 </Grid>
                             </FullPaper>
@@ -276,6 +310,13 @@ const PokemonDetails = ({ pokemon, pokemonName, species, onSelectPokemon, select
                     </Grid>
                 )}
             </Grid>
+            <ItemModal
+                items={heldItems}
+                selectedItem={selectedItem}
+                setItem={setItem}
+                currentSpecies={species?.name}
+                onSelectPokemon={onSelectPokemon}
+            />
         </Grid>
     );
 };

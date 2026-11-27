@@ -1,6 +1,7 @@
 import { configureStore } from '@reduxjs/toolkit'
 import { combineReducers } from 'redux'
 import abilityReducer from './abilitySlice'
+import itemReducer from './itemSlice'
 import pokemonGenerationsReducer from './pokemonGenerationsSlice'
 import pokemonMovesReducer from './pokemonMovesSlice'
 import pokemonReducer from './pokemonSlice'
@@ -9,6 +10,7 @@ import pokemonTypesReducer from './pokemonTypesSlice'
 const pokemonRootReducer = combineReducers({
 	pokemon: pokemonReducer,
 	abilities: abilityReducer,
+	items: itemReducer,
 	generations: pokemonGenerationsReducer,
 	moves: pokemonMovesReducer,
 	types: pokemonTypesReducer,

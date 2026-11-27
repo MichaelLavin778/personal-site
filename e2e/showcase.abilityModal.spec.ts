@@ -25,6 +25,10 @@ test('ability deep link opens its modal on refresh', async ({ page }) => {
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByText('Chlorophyll', { exact: true })).toBeVisible();
     await expectSearchParam(page, 'ability', 'chlorophyll');
+
+    await page.reload();
+    await expect(dialog.getByText('Chlorophyll', { exact: true })).toBeVisible();
+    await expectSearchParam(page, 'ability', 'chlorophyll');
 });
 
 test('ability modal Pokemon links navigate to another showcase entry', async ({ page }) => {

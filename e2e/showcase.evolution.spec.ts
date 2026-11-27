@@ -157,6 +157,53 @@ test('keeps normal and Hisuian Voltorb evolution paths separate', async ({ page 
     await expect(line.getByRole('button', { name: 'Hisuian Voltorb (current Pokémon)' })).toBeVisible();
 });
 
+for (const pokemon of ['slowpoke', 'slowbro', 'slowking', 'slowbro-mega']) {
+    test(`excludes Galarian Slowpoke branches when selecting ${pokemon}`, async ({ page }) => {
+        await openMockedShowcase(page, { pokemon });
+        await page.getByRole('tab', { name: 'Description' }).click();
+        const line = page.getByRole('region', { name: 'Evolution line' });
+        await expect(line.getByRole('button', { name: /Slowpoke/ }).first()).toBeVisible();
+        await expect(line.getByRole('button', { name: /Galarian/ })).toHaveCount(0);
+        await expect(line).not.toContainText('Galarica');
+        if (pokemon !== 'slowbro-mega') {
+            await expect(line.getByRole('button', { name: /^Slowking/ })).toBeVisible();
+            await expect(line.getByRole('button', { name: /^Mega Slowbro/ })).toBeVisible();
+        }
+    });
+}
+
+for (const pokemon of ['slowpoke-galar', 'slowbro-galar', 'slowking-galar']) {
+    test(`keeps both compatible Galarian Slowpoke branches when selecting ${pokemon}`, async ({ page }) => {
+        await openMockedShowcase(page, { pokemon });
+        await page.getByRole('tab', { name: 'Description' }).click();
+        const line = page.getByRole('region', { name: 'Evolution line' });
+        await expect(line.getByRole('button', { name: /^Galarian Slowbro/ })).toBeVisible();
+        await expect(line.getByRole('button', { name: /^Galarian Slowking/ })).toBeVisible();
+        await expect(line.getByRole('button', { name: /^Slowpoke|^Slowbro|^Slowking|^Mega Slowbro/ })).toHaveCount(0);
+        await expect(line.getByText('Galarica Cuff', { exact: true })).toBeVisible();
+        await expect(line.getByText('Galarica Wreath', { exact: true })).toBeVisible();
+    });
+}
+
+for (const [pokemon, source, excluded] of [
+    ['persian', 'Meowth', 'Alolan|Galarian|Perrserker'],
+    ['perrserker', 'Galarian Meowth', 'Persian'],
+    ['quagsire', 'Wooper', 'Paldean|Clodsire'],
+    ['clodsire', 'Paldean Wooper', 'Quagsire'],
+    ['weavile', 'Sneasel', 'Hisuian|Sneasler'],
+    ['sneasler', 'Hisuian Sneasel', 'Weavile'],
+    ['cofagrigus', 'Yamask', 'Galarian|Runerigus'],
+    ['runerigus', 'Galarian Yamask', 'Cofagrigus'],
+]) {
+    test(`excludes incompatible sibling forms when selecting ${pokemon}`, async ({ page }) => {
+        await openMockedShowcase(page, { pokemon });
+        await page.getByRole('tab', { name: 'Description' }).click();
+        const line = page.getByRole('region', { name: 'Evolution line' });
+        await expect(line.getByRole('button', { name: source, exact: true })).toBeVisible();
+        await expect(line.getByRole('button', { name: new RegExp(excluded) })).toHaveCount(0);
+    });
+}
+
 test('ends the normal path where only the regional form can evolve further', async ({ page }) => {
     await openMockedShowcase(page, { pokemon: 'zigzagoon' });
     await page.getByRole('tab', { name: 'Description' }).click();

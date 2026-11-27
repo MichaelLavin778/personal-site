@@ -1,4 +1,5 @@
 import { type Page, expect } from '@playwright/test';
+import getPokemonLabel from '../../src/helpers/PokemonLabel';
 
 const API_ROOT = 'https://pokeapi.co/api/v2';
 const ASSET_ROOT = 'https://assets.example.test';
@@ -61,6 +62,21 @@ const pokemonNames = [
     'linoone',
     'obstagoon',
     'charizard',
+    'slowpoke',
+    'slowbro',
+    'slowking',
+    'meowth',
+    'persian',
+    'perrserker',
+    'wooper',
+    'quagsire',
+    'clodsire',
+    'sneasel',
+    'weavile',
+    'sneasler',
+    'yamask',
+    'cofagrigus',
+    'runerigus',
     'gastly',
     'haunter',
     'gengar',
@@ -77,6 +93,16 @@ const pokemonForms: Record<string, { species: string; id: number }> = {
     'charizard-gmax': { species: 'charizard', id: 10196 },
     'gengar-mega': { species: 'gengar', id: 10038 },
     'gengar-gmax': { species: 'gengar', id: 10202 },
+    'slowpoke-galar': { species: 'slowpoke', id: 10164 },
+    'slowbro-galar': { species: 'slowbro', id: 10165 },
+    'slowking-galar': { species: 'slowking', id: 10172 },
+    'slowbro-mega': { species: 'slowbro', id: 10071 },
+    'meowth-alola': { species: 'meowth', id: 10107 },
+    'persian-alola': { species: 'persian', id: 10108 },
+    'meowth-galar': { species: 'meowth', id: 10161 },
+    'wooper-paldea': { species: 'wooper', id: 10253 },
+    'sneasel-hisui': { species: 'sneasel', id: 10235 },
+    'yamask-galar': { species: 'yamask', id: 10179 },
 };
 
 const pokemonResource = (name: string) => {
@@ -261,6 +287,11 @@ const evolutionChainId = (name: string) => {
     if (['voltorb', 'electrode'].includes(name)) return '4';
     if (['exeggcute', 'exeggutor'].includes(name)) return '5';
     if (['zigzagoon', 'linoone', 'obstagoon'].includes(name)) return '6';
+    if (['slowpoke', 'slowbro', 'slowking'].includes(name)) return '7';
+    if (['meowth', 'persian', 'perrserker'].includes(name)) return '8';
+    if (['wooper', 'quagsire', 'clodsire'].includes(name)) return '9';
+    if (['sneasel', 'weavile', 'sneasler'].includes(name)) return '10';
+    if (['yamask', 'cofagrigus', 'runerigus'].includes(name)) return '11';
     return name;
 };
 
@@ -338,6 +369,61 @@ const evolutionChains: Record<string, object> = {
             evolved_pokemon_form: apiItem('pokemon-form', 'linoone-galar'),
         },
     ])]),
+    '7': evolutionLink('slowpoke', [
+        evolutionLink('slowbro', [], [
+            levelEvolution(37),
+            {
+                ...itemEvolution('galarica-cuff'),
+                required_pokemon_form: apiItem('pokemon-form', 'slowpoke-galar'),
+                evolved_pokemon_form: apiItem('pokemon-form', 'slowbro-galar'),
+            },
+        ]),
+        evolutionLink('slowking', [], [
+            { trigger: apiItem('evolution-trigger', 'trade'), held_item: apiItem('item', 'kings-rock') },
+            {
+                ...itemEvolution('galarica-wreath'),
+                required_pokemon_form: apiItem('pokemon-form', 'slowpoke-galar'),
+                evolved_pokemon_form: apiItem('pokemon-form', 'slowking-galar'),
+            },
+        ]),
+    ]),
+    '8': evolutionLink('meowth', [
+        evolutionLink('persian', [], [
+            levelEvolution(28),
+            {
+                trigger: apiItem('evolution-trigger', 'level-up'), min_happiness: 160,
+                required_pokemon_form: apiItem('pokemon-form', 'meowth-alola'),
+                evolved_pokemon_form: apiItem('pokemon-form', 'persian-alola'),
+            },
+        ]),
+        evolutionLink('perrserker', [], [{
+            ...levelEvolution(28), required_pokemon_form: apiItem('pokemon-form', 'meowth-galar'),
+        }]),
+    ]),
+    '9': evolutionLink('wooper', [
+        evolutionLink('quagsire', [], [levelEvolution(20)]),
+        evolutionLink('clodsire', [], [{
+            ...levelEvolution(20), required_pokemon_form: apiItem('pokemon-form', 'wooper-paldea'),
+        }]),
+    ]),
+    '10': evolutionLink('sneasel', [
+        evolutionLink('weavile', [], [{
+            trigger: apiItem('evolution-trigger', 'level-up'),
+            held_item: apiItem('item', 'razor-claw'), time_of_day: 'night',
+        }]),
+        evolutionLink('sneasler', [], [{
+            trigger: apiItem('evolution-trigger', 'level-up'),
+            held_item: apiItem('item', 'razor-claw'), time_of_day: 'day',
+            required_pokemon_form: apiItem('pokemon-form', 'sneasel-hisui'),
+        }]),
+    ]),
+    '11': evolutionLink('yamask', [
+        evolutionLink('cofagrigus', [], [levelEvolution(34)]),
+        evolutionLink('runerigus', [], [{
+            trigger: apiItem('evolution-trigger', 'level-up'), min_damage_taken: 49,
+            required_pokemon_form: apiItem('pokemon-form', 'yamask-galar'),
+        }]),
+    ]),
 };
 
 const makeMove = (move: MoveFixture, index: number) => ({
@@ -388,6 +474,25 @@ const makeAbility = (name: string) => ({
         { pokemon: apiItem('pokemon', 'ivysaur') },
         { pokemon: apiItem('pokemon', 'pikachu-rock-star') },
     ],
+});
+
+const makeItem = (name: string) => ({
+    name,
+    sprites: { default: `${ASSET_ROOT}/items/${name}.png` },
+    effect_entries: [
+        { effect: 'French effect', short_effect: 'French short effect', language: apiItem('language', 'fr') },
+        { effect: `${name} has a fixture effect.\fSecond line.`, short_effect: `${name} has a fixture short effect.`, language: apiItem('language', 'en') },
+    ],
+    flavor_text_entries: [
+        { text: 'French flavor text', language: apiItem('language', 'fr') },
+        { text: `${name} has fixture flavor text.`, language: apiItem('language', 'en') },
+    ],
+    held_by_pokemon: (name === 'oran-berry'
+        ? ['bulbasaur', 'ivysaur', 'ivysaur', 'pikachu', 'pikachu-rock-star'] : [])
+        .map((pokemon) => ({
+            pokemon: apiItem('pokemon', pokemon),
+            version_details: [{ rarity: 5, version: apiItem('version', 'ruby') }],
+        })),
 });
 
 const getResourceName = (pathname: string, resource: string) => {
@@ -483,6 +588,12 @@ export const mockShowcaseApi = async (page: Page) => {
             return;
         }
 
+        const itemName = getResourceName(pathname, 'item');
+        if (itemName && ['oran-berry', 'miracle-seed'].includes(itemName)) {
+            await route.fulfill({ json: makeItem(itemName) });
+            return;
+        }
+
         const typeName = getResourceName(pathname, 'type');
         if (typeName && typesByName.has(typeName)) {
             await route.fulfill({ json: typesByName.get(typeName)! });
@@ -504,12 +615,11 @@ export const openMockedShowcase = async (
 
     await page.goto(`/showcase?${search.toString()}`);
     await expect(page).toHaveTitle(/Showcase - Pokemon/i);
-    await expect(getPokemonSelector(page)).toHaveValue(
-        new RegExp(pokemon.replaceAll('-', '[ -]'), 'i')
-    );
+    await expect(getPokemonSelector(page)).toHaveValue(getPokemonLabel(pokemon));
     // await expect(getGenerationSelector(page)).toHaveText('9');
-    await expect(page.getByText('Abilities', { exact: true })).toBeVisible();
-    await expect(page.getByRole('tabpanel', { name: 'Battle' })).toHaveAttribute('aria-busy', 'false');
+    // MUI dialogs hide background panels from the accessibility tree.
+    const tab = search.get('tab') === 'description' ? 'Description' : 'Battle';
+    await expect(page.getByRole('tabpanel', { name: tab, includeHidden: true })).toHaveAttribute('aria-busy', 'false');
 };
 
 export const expectSearchParam = async (

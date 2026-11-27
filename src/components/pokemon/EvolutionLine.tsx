@@ -140,14 +140,19 @@ const EvolutionLine = ({ chainUrl, currentSpecies, currentPokemon, onSelectPokem
                     const form = step.formUrl ? forms.get(step.formUrl) : undefined;
                     return form
                         ? { ...step, name: form.pokemon.name, sprite: form.sprites.front_default ?? undefined } : step;
-                })).filter((row) => {
+                }));
+                const sourcePokemon = getTransformationLabel(currentPokemon) ? currentSpecies : currentPokemon;
+                const matchingRows = resolvedRows.filter((row) =>
+                    row.some((step) => step.link.species.name === currentSpecies && step.name === sourcePokemon));
+                const compatibleRows = resolvedRows.filter((row) => {
                     const members = row.filter((step) => step.link.species.name === currentSpecies);
-                    const sourcePokemon = getTransformationLabel(currentPokemon) ? currentSpecies : currentPokemon;
-                    if (sourcePokemon !== currentSpecies)
-                        return members.some((step) => step.name === sourcePokemon);
-                    return !members.length || members.some((step) => step.name === sourcePokemon);
+                    if (members.length) return members.some((step) => step.name === sourcePokemon);
+                    return matchingRows.some((matching) => row.every((step) => {
+                        const shared = matching.find((member) => member.link.species.name === step.link.species.name);
+                        return !shared || shared.name === step.name;
+                    }));
                 });
-                const uniqueRows = [...new Map(resolvedRows.map((row) => [
+                const uniqueRows = [...new Map(compatibleRows.map((row) => [
                     JSON.stringify(row.map(({ name, description }) => [name, description])), row,
                 ])).values()];
                 if (!uniqueRows.length) {

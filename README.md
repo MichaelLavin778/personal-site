@@ -4,10 +4,13 @@ The Pokémon showcase supports `?pokemon=ivysaur&tab=description` links. The `ta
 `battle` or `description`; Battle is the default when it is missing or unrecognized.
 Selecting a different Pokémon adds a browser history entry; switching tabs updates the current entry.
 Previous and Next follow the dropdown's order, including selectable forms.
+Held items open an item dialog with English effect/flavor text and wild holder Pokémon from PokéAPI.
+Item dialogs support `?pokemon=pikachu&tab=description&item=light-ball` links and navigation
+between the selected Pokémon's held items; Pokémon navigation clears open dialog parameters.
 The dropdown includes regional varieties (Alolan, Galarian, Hisuian, and Paldean), Mega evolutions,
 and Gigantamax forms. Form selections use the variety's sprites and battle data with its species'
 description data. Evolution paths show the actual source and evolved forms and exclude paths
-that require a different form of the selected Pokémon. Mega and Gigantamax transformations are
+that require a different form of the selected Pokémon or a shared ancestor. Mega and Gigantamax transformations are
 shown as separate, labeled branches from the normal form, not as permanent species evolutions.
 Alternative evolution methods remain separate full paths, including Mega and Gigantamax branches.
 

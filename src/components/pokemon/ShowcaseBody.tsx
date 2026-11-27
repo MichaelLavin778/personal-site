@@ -71,6 +71,7 @@ const ShowcaseBody = () => {
 		params.set('pokemon', nextPokemonName);
 		params.delete('ability');
 		params.delete('move');
+		params.delete('item');
 		navigate({
 			pathname: location.pathname,
 			search: `?${params.toString()}`,

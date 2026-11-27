@@ -55,6 +55,7 @@ const Abilities = ({ pokemon }: AbilitiesProps) => {
         if (ability) {
             params.set('ability', getAbilityParamValue(ability));
             params.delete('move');
+            params.delete('item');
         } else
             params.delete('ability');
 

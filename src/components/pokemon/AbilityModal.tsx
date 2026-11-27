@@ -55,6 +55,7 @@ const AbilityModal = ({
         params.set('pokemon', pokemonName);
         params.delete('ability');
         params.delete('move');
+        params.delete('item');
 
         setAbility(null);
         navigate(
