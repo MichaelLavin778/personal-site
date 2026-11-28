@@ -4,10 +4,9 @@ import CloseIcon from '@mui/icons-material/Close';
 import WhatshotIcon from '@mui/icons-material/Whatshot';
 import {
     Box, Checkbox, Dialog, DialogContent, DialogTitle, FormControlLabel, FormGroup,
-    IconButton, Link, MenuItem, Stack, TextField, Typography, useTheme,
+    IconButton, Link, MenuItem, Stack, TextField, Typography,
 } from '@mui/material';
 import { LineChart, type LineSeries } from '@mui/x-charts/LineChart';
-import { cheerfulFiestaPalette } from '@mui/x-charts/colorPalettes';
 import { type ReactNode, useState } from 'react';
 import { type Ball, type Status, balls, catchPercent, estimateCatch } from '../../helpers/catchRate';
 import getPokemonLabel from '../../helpers/PokemonLabel';
@@ -16,6 +15,19 @@ import type { PokemonVariant } from '../../model/PokemonVariant';
 type Props = { pokemon: PokemonVariant; captureRate: number };
 const hpValues = Array.from({ length: 100 }, (_, i) => i + 1);
 const formatPercent = (value: number) => `${value.toFixed(1)}%`;
+
+const ballColors: Record<Ball, string> = {
+    'Poké Ball': '#de4141',
+    'Great Ball': '#337aca',
+    'Ultra Ball': '#b09100',
+    'Quick Ball': '#0094bd',
+    'Timer Ball': '#828282',
+    'Nest Ball': '#5d8a32',
+    'Fast Ball': '#d37215',
+    'Heavy Ball': '#687c9d',
+    'Net Ball': '#00877e',
+    'Master Ball': '#a05ac1',
+};
 
 // Fit the highest visible line with 3–5 clean intervals and a little room above it.
 const getCatchAxis = (maxValue: number) => {
@@ -78,9 +90,8 @@ const CatchRateModal = ({ pokemon, captureRate, onClose }: Props & { onClose: ()
         speed: Number(inputs.speed), weightKg: Number(inputs.weight),
         waterOrBug: !!pokemon.types?.some(({ type }) => type.name === 'water' || type.name === 'bug'),
     };
-    const colors = cheerfulFiestaPalette(useTheme().palette.mode);
     const series = invalidField ? [] : balls.filter(ball => selected.includes(ball)).map(ball => ({
-        id: ball, label: ball, color: colors[balls.indexOf(ball)], curve: 'linear', showMark: false,
+        id: ball, label: ball, color: ballColors[ball], curve: 'linear', showMark: false,
         data: hpValues.map(hp => estimateCatch(ball, hp, encounter)),
         valueFormatter: value => value === null ? '–' : formatPercent(value),
     } satisfies LineSeries));
@@ -119,7 +130,7 @@ const CatchRateModal = ({ pokemon, captureRate, onClose }: Props & { onClose: ()
                     <Box component="fieldset" sx={{ m: 0, px: 2, border: 1, borderColor: 'divider', borderRadius: 1 }}>
                         <Typography component="legend" variant="subtitle2">Compare Poké Balls</Typography>
                         <FormGroup row>
-                            {balls.map((ball, index) => (
+                            {balls.map(ball => (
                                 <FormControlLabel key={ball} disabled={ball === 'Net Ball' && !pokemon.types?.length}
                                     label={
                                         <Stack direction="row" alignItems="center" spacing={0.5}>
@@ -130,7 +141,7 @@ const CatchRateModal = ({ pokemon, captureRate, onClose }: Props & { onClose: ()
                                         </Stack>
                                     }
                                     control={<Checkbox checked={selected.includes(ball)} size="small"
-                                        sx={{ '&.Mui-checked': { color: colors[index] } }}
+                                        sx={{ '&.Mui-checked': { color: ballColors[ball] } }}
                                         onChange={(_, checked) => setSelected(current =>
                                             checked ? [...current, ball] : current.filter(b => b !== ball))}
                                     />}

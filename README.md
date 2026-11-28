@@ -7,6 +7,7 @@ Previous and Next follow the dropdown's order, including selectable forms.
 Catch Rate shows the raw value and approximate capture percentage at full HP with a standard
 Poké Ball and no status condition (`capture_rate / (3 * 255) * 100`, rounded to one decimal).
 Select **Catch Rate** on the Description tab to compare balls from 100% down to 1% HP.
+Each line matches its checked box: Poké Ball is red, Great Ball is blue, and Ultra Ball is golden yellow.
 The chart axes and grid remain visible when all balls are unchecked. The catch-chance axis
 fits the highest checked curve and updates with every setting; it shows 0–100% when no checked curve rises above 0%.
 The calculator starts with a Poké Ball, no status, turn 1 and wild level 50 (the showcase

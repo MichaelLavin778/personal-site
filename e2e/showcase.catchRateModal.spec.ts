@@ -65,6 +65,23 @@ test('Catch Rate opens with the selected form data and plots remaining HP from f
     await expect(trigger).toBeFocused();
 });
 
+test('catch curves keep their ball colors as the selection changes', async ({ page }) => {
+    await openMockedShowcase(page, { pokemon: 'bulbasaur', tab: 'description' });
+    await page.getByRole('button', { name: 'Open catch rate calculator' }).click();
+    const dialog = page.getByRole('dialog');
+    const pokeBall = dialog.getByRole('checkbox', { name: 'Poké Ball', exact: true });
+    await pokeBall.uncheck();
+    for (const [ball, color] of [
+        ['Ultra Ball', 'rgb(176, 145, 0)'], ['Great Ball', 'rgb(51, 122, 202)'], ['Poké Ball', 'rgb(222, 65, 65)'],
+    ]) {
+        const option = dialog.locator('label').filter({ hasText: ball });
+        await option.getByRole('checkbox', { name: ball, exact: true }).check();
+        await expect(dialog.locator(`path[data-series="${ball}"]`)).toHaveCSS('stroke', color);
+        await expect(option.locator('.MuiCheckbox-root')).toHaveCSS('color', color);
+    }
+    await expect(dialog.locator('path[data-series="Ultra Ball"]')).toHaveCSS('stroke', 'rgb(176, 145, 0)');
+});
+
 test('catch curves respond to turn, status and ball-specific stats', async ({ page }) => {
     await openMockedShowcase(page, { pokemon: 'bulbasaur', tab: 'description' });
     await page.getByRole('button', { name: 'Open catch rate calculator' }).click();
