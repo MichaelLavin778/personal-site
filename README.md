@@ -6,6 +6,16 @@ Selecting a different Pokémon adds a browser history entry; switching tabs upda
 Previous and Next follow the dropdown's order, including selectable forms.
 Catch Rate shows the raw value and approximate capture percentage at full HP with a standard
 Poké Ball and no status condition (`capture_rate / (3 * 255) * 100`, rounded to one decimal).
+Select **Catch Rate** on the Description tab to compare balls from 100% down to 1% HP.
+The chart axes and grid remain visible when all balls are unchecked. The catch-chance axis
+fits the highest checked curve and updates with every setting; it shows 0–100% when no checked curve rises above 0%.
+The calculator starts with a Poké Ball, no status, turn 1 and wild level 50 (the showcase
+has no encounter level). Base Speed, weight and typing come from the selected form.
+Quick and Timer Balls respond to the turn, Nest to level, Fast to base Speed, Heavy to
+weight in kg, and Net to Water or Bug typing. Status options use colored BRN, PAR, FRZ,
+PSN and SLP icon badges, with None available to clear the condition. The chart extends the page's estimate
+using [Ultra Sun/Ultra Moon ball and status bonuses](https://www.dragonflycave.com/mechanics/gen-vi-vii-capturing/);
+it does not simulate shake checks, critical captures or special encounters.
 Held items open an item dialog with English effect/flavor text and wild holder Pokémon from PokéAPI.
 Item dialogs support `?pokemon=pikachu&tab=description&item=light-ball` links and navigation
 between the selected Pokémon's held items; Pokémon navigation clears open dialog parameters.

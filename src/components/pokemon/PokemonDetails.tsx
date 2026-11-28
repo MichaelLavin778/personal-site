@@ -7,6 +7,7 @@ import type { Pokemon } from "../../model/Pokemon";
 import type { PokemonItemSimple, PokemonVariant } from "../../model/PokemonVariant";
 import FullPaper from "../FullPaper";
 import BattleInfo from "./BattleInfo";
+import { CatchRate } from "./CatchRateModal";
 import Cries from "./Cries";
 import EvolutionLine from "./EvolutionLine";
 import ItemModal from "./ItemModal";
@@ -112,14 +113,6 @@ const PokemonDetails = ({ pokemon, pokemonName, species, onSelectPokemon, select
     const eggGroups = species?.egg_groups?.map(({ name }) => eggGroupLabels[name] ?? toTitleCase(name.replace(/-/g, ' ')));
     const growthRate = species?.growth_rate ? toTitleCase(species.growth_rate.name.replace(/-/g, ' ')) : '-';
     const captureRate = species?.capture_rate;
-    const catchRateText = typeof captureRate === 'number'
-        ? <>
-            {captureRate}{' '}
-            <Typography component="span" variant="body2">
-                ({(captureRate * 100 / (3 * 255)).toFixed(1)}%)
-            </Typography>
-        </>
-        : '-';
     return (
         <Grid container={true} spacing={2} alignItems="flex-start">
             {/* Sprites */}
@@ -248,12 +241,14 @@ const PokemonDetails = ({ pokemon, pokemonName, species, onSelectPokemon, select
                                         <Typography>{pokemon ? evYieldText : <Skeleton width={100} />}</Typography>
                                     </Grid>
                                     <Grid size={{ xs: 12, sm: 6 }}>
-                                        <Box>
-                                            <Typography component="span" variant="caption" color="textSecondary">Catch Rate</Typography>
-                                        </Box>
-                                        <Typography>
-                                            {speciesLoading ? <Skeleton width={60} /> : catchRateText}
-                                        </Typography>
+                                        {!speciesLoading && typeof captureRate === 'number' ? (
+                                            <CatchRate key={pokemonName} pokemon={pokemon} captureRate={captureRate} />
+                                        ) : (
+                                            <>
+                                                <Box><Typography component="span" variant="caption" color="textSecondary">Catch Rate</Typography></Box>
+                                                <Typography>{speciesLoading ? <Skeleton width={60} /> : '-'}</Typography>
+                                            </>
+                                        )}
                                     </Grid>
                                     <Grid size={{ xs: 12, sm: 6 }}>
                                         <Box>
