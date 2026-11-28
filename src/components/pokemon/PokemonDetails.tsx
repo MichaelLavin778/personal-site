@@ -23,6 +23,21 @@ type PokemonProps = {
 
 export type PokemonDetailsTab = 'battle' | 'description';
 
+const evYieldColors: Record<string, string> = {
+    hp: '#9EE865',
+    attack: '#F5DE69',
+    defense: '#F09A65',
+    'special-attack': '#66D8F6',
+    'special-defense': '#899EEA',
+    speed: '#E46CCA',
+};
+
+const evYieldLabels: Record<string, string> = {
+    hp: 'HP',
+    'special-attack': 'Sp. Att',
+    'special-defense': 'Sp. Def',
+};
+
 const eggGroupLabels: Record<string, string> = {
     ground: 'Field',
     plant: 'Grass',
@@ -42,7 +57,7 @@ const getGenderRatio = (genderRate: number | null | undefined) => {
             <Box component="span" sx={{ color: (theme) => theme.palette.mode === 'dark' ? blue[200] : blue[800] }}>
                 {(8 - genderRate) * 12.5}% male
             </Box>
-            {', '}
+            {' | '}
             <Box component="span" sx={{ color: (theme) => theme.palette.mode === 'dark' ? pink[200] : pink[800] }}>
                 {genderRate * 12.5}% female
             </Box>
@@ -77,12 +92,34 @@ const PokemonDetails = ({ pokemon, pokemonName, species, onSelectPokemon, select
     }, [location.hash, location.pathname, location.search, navigate]);
     const evYield = pokemon?.stats
         ?.filter(({ effort }) => effort > 0)
-        .map(({ effort, stat }) =>
-            `${effort} ${stat.name === 'hp' ? 'HP' : toTitleCase(stat.name.replace(/-/g, ' '))}`
+        .map(({ effort, stat }, index) =>
+            <Fragment key={stat.name}>
+                {index > 0 && ' '}
+                <Box component="span" sx={{
+                    bgcolor: evYieldColors[stat.name],
+                    color: '#1b1b1b',
+                    display: 'inline-block',
+                    px: 0.5,
+                    borderRadius: 0.75,
+                    whiteSpace: 'nowrap',
+                }}>
+                    {effort} {evYieldLabels[stat.name] ?? toTitleCase(stat.name.replace(/-/g, ' '))}
+                </Box>
+            </Fragment>
         );
-    const evYieldText = pokemon?.stats?.length ? evYield?.join(', ') || 'None' : '-';
+    const evYieldContent = evYield?.length ? evYield : 'None';
+    const evYieldText = pokemon?.stats?.length ? evYieldContent : '-';
     const eggGroups = species?.egg_groups?.map(({ name }) => eggGroupLabels[name] ?? toTitleCase(name.replace(/-/g, ' ')));
     const growthRate = species?.growth_rate ? toTitleCase(species.growth_rate.name.replace(/-/g, ' ')) : '-';
+    const captureRate = species?.capture_rate;
+    const catchRateText = typeof captureRate === 'number'
+        ? <>
+            {captureRate}{' '}
+            <Typography component="span" variant="body2">
+                ({(captureRate * 100 / (3 * 255)).toFixed(1)}%)
+            </Typography>
+        </>
+        : '-';
     return (
         <Grid container={true} spacing={2} alignItems="flex-start">
             {/* Sprites */}
@@ -214,7 +251,9 @@ const PokemonDetails = ({ pokemon, pokemonName, species, onSelectPokemon, select
                                         <Box>
                                             <Typography component="span" variant="caption" color="textSecondary">Catch Rate</Typography>
                                         </Box>
-                                        <Typography>{speciesLoading ? <Skeleton width={60} /> : species?.capture_rate ?? '-'}</Typography>
+                                        <Typography>
+                                            {speciesLoading ? <Skeleton width={60} /> : catchRateText}
+                                        </Typography>
                                     </Grid>
                                     <Grid size={{ xs: 12, sm: 6 }}>
                                         <Box>

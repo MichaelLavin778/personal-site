@@ -87,6 +87,7 @@ test('mobile showcase stacks navigation and keeps moves controls within the view
     await waitForMoveRows(page);
 
     const selector = getPokemonSelector(page);
+    await expect(selector).toHaveAttribute('autocorrect', 'off');
     const previousPokemon = page.getByRole('button', { name: 'Previous Pokemon: Arbok' });
     const nextPokemon = page.getByRole('button', { name: 'Next Pokemon: Raichu' });
 

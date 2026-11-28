@@ -4,6 +4,8 @@ The Pokémon showcase supports `?pokemon=ivysaur&tab=description` links. The `ta
 `battle` or `description`; Battle is the default when it is missing or unrecognized.
 Selecting a different Pokémon adds a browser history entry; switching tabs updates the current entry.
 Previous and Next follow the dropdown's order, including selectable forms.
+Catch Rate shows the raw value and approximate capture percentage at full HP with a standard
+Poké Ball and no status condition (`capture_rate / (3 * 255) * 100`, rounded to one decimal).
 Held items open an item dialog with English effect/flavor text and wild holder Pokémon from PokéAPI.
 Item dialogs support `?pokemon=pikachu&tab=description&item=light-ball` links and navigation
 between the selected Pokémon's held items; Pokémon navigation clears open dialog parameters.

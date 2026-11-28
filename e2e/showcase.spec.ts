@@ -180,7 +180,7 @@ test('keeps description cards visible while a newly selected Pokemon loads', asy
     await expect(description.getByRole('button', { name: 'Latest' })).toBeEnabled();
     await expect(description.getByRole('button', { name: 'Legacy' })).toBeVisible();
     await expect(description.getByRole('slider', { name: 'Volume' })).toHaveAttribute('aria-valuenow', '1');
-    await expect.poll(() => description.locator('audio').first().evaluate((audio) => audio.volume)).toBeCloseTo(0.01);
+    await expect.poll(() => description.locator('audio').first().evaluate((audio) => (audio as HTMLAudioElement).volume)).toBeCloseTo(0.01);
 });
 
 test('explains unavailable cries while keeping both buttons visible', async ({ page }) => {
@@ -250,15 +250,26 @@ test('description displays EV yield and species training data', async ({ page })
         await expect(leftColumn.getByText(label, { exact: true })).toBeVisible();
     }
 
-    await expect(valueFor('EV Yield')).toHaveText('1 Special Attack');
-    await expect(valueFor('Catch Rate')).toHaveText('45');
+    await expect(valueFor('EV Yield')).toHaveText('1 Sp. Att');
+    await expect(valueFor('EV Yield').getByText('1 Sp. Att', { exact: true }))
+        .toHaveCSS('background-color', 'rgb(102, 216, 246)');
+    await expect(valueFor('EV Yield').getByText('1 Sp. Att', { exact: true }))
+        .toHaveCSS('color', 'rgb(27, 27, 27)');
+    await expect(valueFor('EV Yield').getByText('1 Sp. Att', { exact: true }))
+        .toHaveCSS('-webkit-text-stroke-width', '0px');
+    await expect(valueFor('Catch Rate')).toHaveText('45 (5.9%)');
+    await expect(valueFor('Catch Rate').getByText('(5.9%)', { exact: true })).toHaveCSS('font-size', '14px');
     await expect(valueFor('Base Friendship')).toHaveText('70');
     await expect(valueFor('Growth Rate')).toHaveText('Medium Slow');
     await expect(valueFor('Held Items')).toHaveText('Oran Berry, Miracle Seed');
 
     await page.getByRole('button', { name: 'Next Pokemon: Ivysaur' }).click();
-    await expect(valueFor('EV Yield')).toHaveText('1 Attack, 1 Special Defense');
-    await expect(valueFor('Catch Rate')).toHaveText('0');
+    await expect(valueFor('EV Yield')).toHaveText('1 Attack 1 Sp. Def');
+    await expect(valueFor('EV Yield').getByText('1 Attack', { exact: true }))
+        .toHaveCSS('background-color', 'rgb(245, 222, 105)');
+    await expect(valueFor('EV Yield').getByText('1 Sp. Def', { exact: true }))
+        .toHaveCSS('background-color', 'rgb(137, 158, 234)');
+    await expect(valueFor('Catch Rate')).toHaveText('0 (0.0%)');
     await expect(valueFor('Base Friendship')).toHaveText('0');
     await expect(valueFor('Growth Rate')).toHaveText('-');
     await expect(valueFor('Held Items')).toHaveText('-');
@@ -288,7 +299,7 @@ test('description displays breeding data below training on desktop', async ({ pa
     await expect(evolutionCard).toBeVisible();
     await expect(evolutionCard.locator('xpath=../*')).toHaveCount(1);
     await expect(valueFor('Egg Groups')).toHaveText('Monster, Grass');
-    await expect(valueFor('Gender Ratio')).toHaveText('87.5% male, 12.5% female');
+    await expect(valueFor('Gender Ratio')).toHaveText('87.5% male | 12.5% female');
     const maleRatio = valueFor('Gender Ratio').getByText('87.5% male', { exact: true });
     const femaleRatio = valueFor('Gender Ratio').getByText('12.5% female', { exact: true });
     await expect(maleRatio).toHaveCSS('color', 'rgb(21, 101, 192)');
@@ -306,11 +317,11 @@ test('description displays breeding data below training on desktop', async ({ pa
     await expect(valueFor('Egg Cycles')).toHaveText('0');
     await page.getByRole('button', { name: 'Next Pokemon: Venusaur' }).click();
     await expect(valueFor('Egg Groups')).toHaveText('-');
-    await expect(valueFor('Gender Ratio')).toHaveText('0% male, 100% female');
+    await expect(valueFor('Gender Ratio')).toHaveText('0% male | 100% female');
     await expect(valueFor('Egg Cycles')).toHaveText('-');
     await page.getByRole('button', { name: 'Next Pokemon: Charmander' }).click();
     await expect(valueFor('Egg Groups')).toHaveText('Water 1, Field');
-    await expect(valueFor('Gender Ratio')).toHaveText('100% male, 0% female');
+    await expect(valueFor('Gender Ratio')).toHaveText('100% male | 0% female');
     await page.getByRole('button', { name: 'Next Pokemon: Arbok' }).click();
     await expect(valueFor('Gender Ratio')).toHaveText('-');
     await expect(valueFor('Gender Ratio').locator('span')).toHaveCount(0);

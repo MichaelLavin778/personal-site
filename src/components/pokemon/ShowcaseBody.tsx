@@ -168,6 +168,10 @@ const ShowcaseBody = () => {
 											{...params}
 											label="Pokemon"
 											slotProps={{
+												htmlInput: {
+													...params.inputProps,
+													autoCorrect: 'off',
+												},
 												input: {
 													...params.InputProps,
 													startAdornment: (
