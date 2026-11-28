@@ -10,6 +10,9 @@ test('Catch Rate opens with the selected form data and plots remaining HP from f
     await trigger.focus();
     await trigger.press('Enter');
     const dialog = page.getByRole('dialog', { name: 'Catch Rate: Hisuian Voltorb' });
+    const titleSprite = dialog.getByRole('heading', { name: /Catch Rate: Hisuian Voltorb/ }).locator('img');
+    await expect(titleSprite).toHaveAttribute('src', /\/voltorb-hisui-front-default\.png$/);
+    await expect(titleSprite).toBeVisible();
     const chart = dialog.getByRole('img', { name: 'Estimated catch chance by remaining HP' });
     await expect(chart).toBeVisible();
     await expect(chart.locator('title')).toHaveCount(0);
@@ -82,6 +85,30 @@ test('catch curves keep their ball colors as the selection changes', async ({ pa
     await expect(dialog.locator('path[data-series="Ultra Ball"]')).toHaveCSS('stroke', 'rgb(176, 145, 0)');
 });
 
+test('identical catch curves take turns painting the shared line', async ({ page }) => {
+    await openMockedShowcase(page, { pokemon: 'bulbasaur', tab: 'description' });
+    await page.getByRole('button', { name: 'Open catch rate calculator' }).click();
+    const dialog = page.getByRole('dialog');
+    const paintedDashes = (count: number) => dialog.locator('path[data-series]').evaluateAll(
+        (paths: SVGPathElement[], samples) => Array.from({ length: samples }, (_, i) => {
+            const point = paths[0].getPointAtLength(4 + i * 8);
+            return paths.filter(path => path.isPointInStroke(point)).map(path => path.dataset.series);
+        }), count,
+    );
+    const timer = dialog.getByRole('checkbox', { name: 'Timer Ball' });
+    await timer.check();
+    await expect.poll(() => paintedDashes(4)).toEqual([['Poké Ball'], ['Timer Ball'], ['Poké Ball'], ['Timer Ball']]);
+    await dialog.getByRole('checkbox', { name: 'Fast Ball' }).check();
+    await expect.poll(() => paintedDashes(6)).toEqual([
+        ['Poké Ball'], ['Timer Ball'], ['Fast Ball'], ['Poké Ball'], ['Timer Ball'], ['Fast Ball'],
+    ]);
+    await dialog.getByRole('spinbutton', { name: 'Base Speed' }).fill('100');
+    await expect(dialog.locator('path[data-series="Fast Ball"]')).toHaveCSS('stroke-dasharray', 'none');
+    await expect.poll(() => paintedDashes(2)).toEqual([['Poké Ball'], ['Timer Ball']]);
+    await timer.uncheck();
+    await expect(dialog.locator('path[data-series="Poké Ball"]')).toHaveCSS('stroke-dasharray', 'none');
+});
+
 test('catch curves respond to turn, status and ball-specific stats', async ({ page }) => {
     await openMockedShowcase(page, { pokemon: 'bulbasaur', tab: 'description' });
     await page.getByRole('button', { name: 'Open catch rate calculator' }).click();
@@ -118,6 +145,7 @@ test('catch curves respond to turn, status and ball-specific stats', async ({ pa
     await page.getByRole('button', { name: 'Next Pokemon: Ivysaur' }).click();
     await page.getByRole('button', { name: 'Open catch rate calculator' }).click();
     await expect(summary).toHaveText('Poké Ball: 0.0% at full HP, 0.0% at 1% HP.');
+    await expect(dialog.getByRole('heading', { name: /Catch Rate: Ivysaur/ }).locator('img')).toHaveCount(0);
     await expect(dialog.getByRole('spinbutton', { name: 'Weight (kg)' })).toHaveValue('7');
     const yTicks = dialog.locator('.MuiChartsAxis-directionY .MuiChartsAxis-tickLabel');
     await dialog.getByRole('checkbox', { name: 'Heavy Ball' }).check();

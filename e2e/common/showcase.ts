@@ -218,7 +218,8 @@ const pokemonAbilities = (name: string) => {
 };
 
 const getPokemonSprite = (name: string, variant: string) =>
-    name === 'pikachu' ? `${ASSET_ROOT}/sprites/${name}-${variant}.png` : null;
+    name === 'pikachu' || (name === 'voltorb-hisui' && variant === 'front-default')
+        ? `${ASSET_ROOT}/sprites/${name}-${variant}.png` : null;
 
 const getPokemonTypes = (name: string) => {
     if (name === 'pikachu' || name === 'raichu') return ['electric'];

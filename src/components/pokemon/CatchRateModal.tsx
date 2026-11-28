@@ -29,6 +29,19 @@ const ballColors: Record<Ball, string> = {
     'Master Ball': '#a05ac1',
 };
 
+const getCurveDashes = (series: { id: Ball; data: number[] }[]) => {
+    const dash = 8;
+    return Object.fromEntries(series.map(({ id, data }) => {
+        const group = series.filter(line => data.every((value, i) => value === line.data[i]));
+        // Each ball paints one dash and leaves the rest of the cycle for its peers.
+        const pattern = group.length > 1
+            ? { strokeDasharray: `${dash} ${dash * (group.length - 1)}`,
+                strokeDashoffset: -dash * group.findIndex(line => line.id === id) }
+            : {};
+        return [id, pattern];
+    }));
+};
+
 // Fit the highest visible line with 3–5 clean intervals and a little room above it.
 const getCatchAxis = (maxValue: number) => {
     if (!(maxValue > 0)) return { max: 100, ticks: [0, 20, 40, 60, 80, 100] };
@@ -96,11 +109,17 @@ const CatchRateModal = ({ pokemon, captureRate, onClose }: Props & { onClose: ()
         valueFormatter: value => value === null ? '–' : formatPercent(value),
     } satisfies LineSeries));
     const catchAxis = getCatchAxis(Math.max(0, ...series.flatMap(line => line.data)));
+    const curveDashes = getCurveDashes(series);
     return (
         <Dialog open onClose={onClose} fullWidth maxWidth="md" aria-labelledby="catch-rate-title"
             slotProps={{ paper: { sx: { m: { xs: 1, sm: 4 }, width: { xs: 'calc(100% - 16px)', sm: '100%' } } } }}>
             <DialogTitle id="catch-rate-title" sx={{ pr: 7 }}>
-                Catch Rate: {getPokemonLabel(pokemon.name)}
+                Catch Rate:{' '}
+                {pokemon.sprites?.front_default && (
+                    <Box component="img" src={pokemon.sprites.front_default} alt="" width={40} height={40}
+                        sx={{ mr: 0.5, verticalAlign: 'middle', objectFit: 'contain' }} />
+                )}
+                {getPokemonLabel(pokemon.name)}
                 <IconButton aria-label="Close catch rate" onClick={onClose} sx={{ position: 'absolute', right: 8, top: 8 }}>
                     <CloseIcon />
                 </IconButton>
@@ -117,6 +136,7 @@ const CatchRateModal = ({ pokemon, captureRate, onClose }: Props & { onClose: ()
                             role="img" aria-label="Estimated catch chance by remaining HP"
                             desc={series.map(line => `${line.label}: ${formatPercent(line.data[hpValues.length - 1])} at full HP, ${formatPercent(line.data[0])} at 1% HP.`).join(' ')}
                             series={series}
+                            slotProps={{ line: ({ id }) => curveDashes[id] }}
                             xAxis={[{ data: hpValues, scaleType: 'linear', reverse: true, min: 1, max: 100,
                                 tickInterval: [1, 25, 50, 75, 100], valueFormatter: value => `${value}%`, label: 'HP remaining' }]}
                             yAxis={[{ scaleType: 'linear', min: 0, max: catchAxis.max, tickInterval: catchAxis.ticks,
@@ -148,7 +168,9 @@ const CatchRateModal = ({ pokemon, captureRate, onClose }: Props & { onClose: ()
                                 />
                             ))}
                         </FormGroup>
-                        <Typography variant="caption" color="textSecondary">Balls with identical odds share a line.</Typography>
+                        <Typography variant="caption" color="textSecondary">
+                            When balls have identical odds, their colors alternate along the same line.
+                        </Typography>
                     </Box>
                     <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', sm: 'repeat(3, 1fr)' }, gap: 2 }}>
                         <TextField select label="Status" size="small" value={status}
