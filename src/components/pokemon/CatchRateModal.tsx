@@ -199,6 +199,9 @@ const CatchRateModal = ({ pokemon, captureRate, onClose }: Props & { onClose: ()
 
 export const CatchRate = ({ pokemon, captureRate }: { pokemon: PokemonVariant | undefined; captureRate: number }) => {
     const [open, setOpen] = useState(false);
+    const hue = Math.round(Math.max(0, Math.min(255, captureRate)) * 120 / 255);
+    // Yellow needs a darker shade than red or green to remain legible on a light surface.
+    const lightModeLightness = hue <= 60 ? 36 - hue * 11 / 60 : 25 + (hue - 60) * 3 / 60;
     return (
         <>
             <Box>
@@ -206,7 +209,8 @@ export const CatchRate = ({ pokemon, captureRate }: { pokemon: PokemonVariant | 
             </Box>
             <Link component="button" type="button" disabled={!pokemon} aria-haspopup="dialog" aria-label="Open catch rate calculator"
                 onClick={() => setOpen(true)}
-                sx={{ color: 'textPrimary', textDecoration: 'none', verticalAlign: 'baseline',
+                sx={{ color: theme => `hsl(${hue}, 85%, ${theme.palette.mode === 'dark' ? 70 : lightModeLightness}%)`,
+                    textDecoration: 'none', verticalAlign: 'baseline',
                     '&:hover': { textDecoration: 'underline' } }}>
                 <Typography component="span">
                     {captureRate}{' '}<Typography component="span" variant="body2">({formatPercent(catchPercent(captureRate, 100))})</Typography>

@@ -503,7 +503,7 @@ const getResourceName = (pathname: string, resource: string) => {
         : null;
 };
 
-export const mockShowcaseApi = async (page: Page) => {
+export const mockShowcaseApi = async (page: Page, captureRates: Record<string, number> = {}) => {
     await page.route(`${ASSET_ROOT}/**`, async (route) => {
         const contentType = route.request().url().endsWith('.png') ? 'image/png' : 'audio/ogg';
         await route.fulfill({ body: '', contentType, status: 200 });
@@ -554,7 +554,10 @@ export const mockShowcaseApi = async (page: Page) => {
 
         const pokemonSpeciesName = getResourceName(pathname, 'pokemon-species');
         if (pokemonSpeciesName && pokemonSpeciesByName.has(pokemonSpeciesName)) {
-            await route.fulfill({ json: pokemonSpeciesByName.get(pokemonSpeciesName)! });
+            const species = pokemonSpeciesByName.get(pokemonSpeciesName)!;
+            await route.fulfill({ json: {
+                ...species, capture_rate: captureRates[pokemonSpeciesName] ?? species.capture_rate,
+            } });
             return;
         }
 

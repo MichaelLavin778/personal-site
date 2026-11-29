@@ -1,5 +1,58 @@
 import { expect, test } from '@playwright/test';
-import { openMockedShowcase } from './common/showcase';
+import { mockShowcaseApi, openMockedShowcase } from './common/showcase';
+
+test('catch rate color changes from red through yellow to green in both themes', async ({ page }) => {
+    await mockShowcaseApi(page, { bulbasaur: 3, ivysaur: 128, venusaur: 255 });
+    await page.goto('/showcase?pokemon=bulbasaur&tab=description');
+    const trigger = page.getByRole('button', { name: 'Open catch rate calculator' });
+    const readColor = async () => trigger.evaluate(element => {
+        const color = getComputedStyle(element).color;
+        const values = color.match(/\d+/g);
+        if (!values || values.length < 3) throw new Error(`Unexpected color: ${color}`);
+        return values.slice(0, 3).map(Number);
+    });
+    const luminance = (rgb: number[]) => rgb.map(value => {
+        const channel = value / 255;
+        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+    }).reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
+    for (const [name, display, channel, rate] of [
+        ['Bulbasaur', '3 (0.4%)', 'red', 3], ['Ivysaur', '128 (16.7%)', 'yellow', 128],
+        ['Venusaur', '255 (33.3%)', 'green', 255],
+    ] as const) {
+        await expect(trigger).toHaveText(display);
+        for (const theme of ['light', 'dark']) {
+            const [r, g, b] = await readColor();
+            if (channel === 'red') expect(r).toBeGreaterThan(g * 2);
+            if (channel === 'yellow') {
+                expect(Math.abs(r - g)).toBeLessThan(5);
+                expect(r).toBeGreaterThan(b * 2);
+            }
+            if (channel === 'green') expect(g).toBeGreaterThan(r * 2);
+            const background = theme === 'light' ? [255, 255, 255] : [41, 41, 41];
+            const [lighter, darker] = [luminance([r, g, b]), luminance(background)].sort((a, b) => b - a);
+            expect((lighter + 0.05) / (darker + 0.05)).toBeGreaterThanOrEqual(4.5);
+            const previousColor = await page.evaluate(({ hue, lightness }) => {
+                const sample = document.createElement('span');
+                sample.style.color = `hsl(${hue}, 85%, ${lightness}%)`;
+                document.body.appendChild(sample);
+                const color = getComputedStyle(sample).color;
+                sample.remove();
+                return color;
+            }, { hue: Math.round(rate * 120 / 255), lightness: theme === 'light' ? 24 : 70 });
+            if (theme === 'dark') await expect(trigger).toHaveCSS('color', previousColor);
+            else {
+                const previousChannels = previousColor.match(/\d+/g);
+                if (!previousChannels) throw new Error(`Unexpected color: ${previousColor}`);
+                expect(luminance([r, g, b])).toBeGreaterThan(luminance(previousChannels.slice(0, 3).map(Number)));
+            }
+            await expect(trigger.locator('.MuiTypography-body2')).toHaveCSS('color', `rgb(${r}, ${g}, ${b})`);
+            await page.getByLabel(`${theme} theme`).click();
+        }
+        if (name !== 'Venusaur') await page.getByRole('button', { name: /Next Pokemon:/ }).click();
+    }
+    await trigger.click();
+    await expect(page.getByRole('dialog', { name: 'Catch Rate: Venusaur' })).toBeVisible();
+});
 
 test('Catch Rate opens with the selected form data and plots remaining HP from full to nearly zero', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });

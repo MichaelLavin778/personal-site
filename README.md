@@ -9,6 +9,8 @@ Selecting a different Pokémon adds a browser history entry; switching tabs upda
 Previous and Next follow the dropdown's order, including selectable forms.
 Catch Rate shows the raw value and approximate capture percentage at full HP with a standard
 Poké Ball and no status condition (`capture_rate / (3 * 255) * 100`, rounded to one decimal).
+The value is colored from red (hardest) through yellow to green (easiest) using the raw catch rate,
+with shades adjusted for light and dark themes.
 Select **Catch Rate** on the Description tab to compare balls from 100% down to 1% HP.
 The calculator title shows the selected form's front sprite beside its name when available.
 Each line matches its checked box: Poké Ball is red, Great Ball is blue, and Ultra Ball is golden yellow.
