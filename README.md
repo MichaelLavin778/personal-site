@@ -1,5 +1,8 @@
 # Running the Application
 
+Hover or focus **Showcase** in the header to browse Pokémon and RuneLite plugin links; on small
+screens, expand Showcase sections in the navigation drawer. The Showcase link still opens the Pokémon page.
+
 The Pokémon showcase supports `?pokemon=ivysaur&tab=description` links. The `tab` parameter accepts
 `battle` or `description`; Battle is the default when it is missing or unrecognized.
 Selecting a different Pokémon adds a browser history entry; switching tabs updates the current entry.

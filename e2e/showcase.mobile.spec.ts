@@ -3,6 +3,7 @@ import {
     expectSearchParam,
     getMovesGrid,
     getPokemonSelector,
+    mockShowcaseApi,
     openMockedShowcase,
     waitForMoveRows,
 } from './common/showcase';
@@ -58,6 +59,7 @@ test('mobile item modal stacks details and wild holders and supports swipe navig
 });
 
 test('mobile header uses drawer navigation and footer carousel controls', async ({ page }) => {
+    await mockShowcaseApi(page);
     await page.goto('/');
     await expect(page.getByText('FULL-STACK DEVELOPER')).toBeVisible();
 
@@ -76,10 +78,31 @@ test('mobile header uses drawer navigation and footer carousel controls', async 
     await expect(scrollLeft).toBeEnabled();
 
     await header.getByRole('button', { name: 'open navigation menu' }).click();
+    const sectionsToggle = page.getByRole('button', { name: 'Showcase sections' });
+    await sectionsToggle.click();
+    const sections = page.getByRole('navigation', { name: 'Showcase sections' });
+    await expect(sections.getByRole('link', { name: 'Pokémon' })).toHaveAttribute('href', '/showcase');
+    expect((await sections.getByRole('link', { name: 'Pokémon' }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expect(sections.locator('.MuiDivider-root')).toBeVisible();
+    await expect(sections.getByRole('link', { name: 'Extended Ignore List' }))
+        .toHaveAttribute('href', 'https://github.com/MichaelLavin778/ExtendedIgnoreList');
+    await expect(sections.getByRole('link', { name: 'UnPolledScape' }))
+        .toHaveAttribute('href', 'https://github.com/MichaelLavin778/UnPolledScape');
+    await expect(sections.getByLabel('Moves (under construction)')).toHaveAttribute('aria-disabled', 'true');
+    await sectionsToggle.click();
+    await expect(sections).toBeHidden();
     const resumeLink = page.getByRole('link', { name: 'Resume', exact: true });
     await expect(resumeLink).toBeVisible();
     await resumeLink.click();
     await expect(page).toHaveURL(/\/resume$/);
+    await header.getByRole('button', { name: 'open navigation menu' }).click();
+    await sectionsToggle.click();
+    await sections.getByRole('link', { name: 'Pokémon' }).click();
+    await expect(page).toHaveURL('/showcase');
+    await page.goto('/');
+    await header.getByRole('button', { name: 'open navigation menu' }).click();
+    await page.getByRole('link', { name: 'Showcase', exact: true }).click();
+    await expect(page).toHaveURL('/showcase');
 });
 
 test('mobile showcase stacks navigation and keeps moves controls within the viewport', async ({ page }) => {

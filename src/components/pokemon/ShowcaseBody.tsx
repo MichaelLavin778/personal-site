@@ -186,6 +186,7 @@ const ShowcaseBody = () => {
 									value={pokemonList.find((pokemon) => pokemon.name === currentPokemonName) ?? null}
 									isOptionEqualToValue={(option, value) => option.name === value.name}
 									disableClearable={true}
+									slotProps={{ popper: { sx: { zIndex: theme => theme.zIndex.appBar - 1 } } }}
 									onChange={(_event, value) => {
 										const name = typeof value === 'string' ? value : value?.name;
 										if (!name) return;
