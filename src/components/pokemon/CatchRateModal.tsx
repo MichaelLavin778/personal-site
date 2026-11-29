@@ -138,7 +138,9 @@ const CatchRateModal = ({ pokemon, captureRate, onClose }: Props & { onClose: ()
                             series={series}
                             slotProps={{ line: ({ id }) => curveDashes[id] }}
                             xAxis={[{ data: hpValues, scaleType: 'linear', reverse: true, min: 1, max: 100,
-                                tickInterval: [1, 25, 50, 75, 100], valueFormatter: value => `${value}%`, label: 'HP remaining' }]}
+                                tickInterval: [1, 25, 50, 75, 100],
+                                valueFormatter: (value, context) => `${value}%${context.location === 'tooltip' ? ' HP' : ''}`,
+                                label: 'HP remaining' }]}
                             yAxis={[{ scaleType: 'linear', min: 0, max: catchAxis.max, tickInterval: catchAxis.ticks,
                                 valueFormatter: value => `${value}%`, label: 'Catch chance' }]}
                         />

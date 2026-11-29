@@ -40,6 +40,11 @@ test('Catch Rate opens with the selected form data and plots remaining HP from f
     await expect(full).toBeVisible();
     await expect(nearZero).toBeVisible();
     expect((await full.boundingBox())!.x).toBeLessThan((await nearZero.boundingBox())!.x);
+    await chart.hover({ position: { x: 150, y: 100 } });
+    const tooltip = page.locator('.MuiChartsTooltip-table');
+    await expect(tooltip.locator('caption')).toHaveText(/^\d+% HP$/);
+    await expect(tooltip).toContainText('Poké Ball');
+    await expect(tooltip.locator('.MuiChartsTooltip-valueCell')).toHaveText(/^\d+\.\d%$/);
     await dialog.getByRole('checkbox', { name: 'Master Ball' }).check();
     const masterLine = dialog.locator('path[data-series="Master Ball"]');
     await expect(masterLine).toHaveAttribute('d', /^M.+L/);
