@@ -41,6 +41,36 @@ const swipeLeft = async (locator: Locator) => {
     });
 };
 
+for (const { resource, name, label, params, value } of [
+    { resource: 'ability', name: 'overgrow', label: 'Ability', params: { ability: 'overgrow' }, value: 'Overgrow' },
+    { resource: 'item', name: 'oran-berry', label: 'Item', params: { item: 'oran-berry' }, value: 'Oran Berry' },
+    { resource: 'move', name: 'tackle', label: 'Move', params: { move: 'tackle' }, value: 'Tackle' },
+]) {
+    test(`mobile ${resource} dialog keeps full-page and close controls clear of the title`, async ({ page }) => {
+        await page.setViewportSize({ width: 320, height: 700 });
+        await openMockedShowcase(page, { pokemon: 'bulbasaur', ...params });
+        const dialog = page.getByRole('dialog');
+        const title = dialog.locator('.MuiDialogTitle-root');
+        const fullPage = dialog.getByRole('link', { name: `Open ${resource} full page` });
+        const close = dialog.getByRole('button', { name: `close ${resource} info` });
+        await expect(fullPage).toBeVisible();
+        await expectWithinViewport(fullPage);
+        await expectWithinViewport(close);
+        const titleText = await title.locator(':scope > :first-child').boundingBox();
+        const fullPageBox = await fullPage.boundingBox();
+        const closeBox = await close.boundingBox();
+        expect(titleText!.x + titleText!.width).toBeLessThanOrEqual(fullPageBox!.x);
+        expect(fullPageBox!.x + fullPageBox!.width).toBeLessThanOrEqual(closeBox!.x);
+        await fullPage.click();
+        await expect(page).toHaveURL(new RegExp(`/showcase/${resource === 'ability' ? 'abilities' : `${resource}s`}\\?${resource}=${name}$`));
+        await expect(page.getByRole('combobox', { name: label })).toHaveValue(value);
+        await page.goBack();
+        await expect(dialog).toBeVisible();
+        await close.click();
+        await expect(dialog).toBeHidden();
+    });
+}
+
 test('mobile item modal stacks details and wild holders and supports swipe navigation', async ({ page }) => {
     await openMockedShowcase(page, { pokemon: 'bulbasaur', tab: 'description' });
     await page.getByRole('button', { name: 'Open item info for Oran Berry' }).click();
@@ -88,7 +118,16 @@ test('mobile header uses drawer navigation and footer carousel controls', async 
         .toHaveAttribute('href', 'https://github.com/MichaelLavin778/ExtendedIgnoreList');
     await expect(sections.getByRole('link', { name: 'UnPolledScape' }))
         .toHaveAttribute('href', 'https://github.com/MichaelLavin778/UnPolledScape');
-    await expect(sections.getByLabel('Moves (under construction)')).toHaveAttribute('aria-disabled', 'true');
+    for (const name of ['Abilities', 'Items', 'Moves'])
+        await expect(sections.getByRole('link', { name, exact: true }).locator('svg[aria-hidden="true"]')).toBeVisible();
+    await sections.getByRole('link', { name: 'Items' }).click();
+    await expect(sections).toBeHidden();
+    await expect(page.getByRole('combobox', { name: 'Item' })).toHaveValue('Oran Berry');
+    const nextItem = page.getByRole('button', { name: 'Next Item: Miracle Seed' });
+    await expectWithinViewport(nextItem);
+    await nextItem.click();
+    await expect(page.getByRole('heading', { name: 'Miracle Seed', exact: true })).toBeVisible();
+    await header.getByRole('button', { name: 'open navigation menu' }).click();
     await sectionsToggle.click();
     await expect(sections).toBeHidden();
     const resumeLink = page.getByRole('link', { name: 'Resume', exact: true });

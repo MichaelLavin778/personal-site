@@ -10,7 +10,7 @@ const RouteFavicon = () => {
         const favicon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
         if (!favicon) return;
 
-        favicon.href = pathname.replace(/\/+$/, '') === '/showcase' ? pokedexTitleIcon : professionalTitleIcon;
+        favicon.href = /^\/showcase(?:\/|$)/.test(pathname) ? pokedexTitleIcon : professionalTitleIcon;
     }, [pathname]);
 
     return null;

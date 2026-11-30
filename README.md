@@ -3,6 +3,20 @@
 Hover or focus **Showcase** in the header to browse Pokémon and RuneLite plugin links; on small
 screens, expand Showcase sections in the navigation drawer. The Showcase link still opens the Pokémon page.
 
+**Abilities**, **Items**, and **Moves** each have a searchable catalog. Choose an entry or use
+Previous and Next to browse in PokéAPI order. Each entry shows its English description and links
+to Pokémon that have the ability, hold the item in the wild, or learn the move. Items also show
+their sprite, category, and Fling power when available; moves show their type, damage class, power,
+accuracy, PP and priority.
+Selections can be bookmarked and revisited with the browser's Back and Forward buttons:
+
+- `/showcase/abilities?ability=overgrow`
+- `/showcase/items?item=oran-berry`
+- `/showcase/moves?move=double-edge`
+
+Ability, held item and move dialogs include a full-page link for the selected entry.
+Browser Back returns to the Pokémon and dialog you came from.
+
 The Pokémon showcase supports `?pokemon=ivysaur&tab=description` links. The `tab` parameter accepts
 `battle` or `description`; Battle is the default when it is missing or unrecognized.
 Selecting a different Pokémon adds a browser history entry; switching tabs updates the current entry.
@@ -66,8 +80,8 @@ This repo uses GitHub Actions to gate direct updates into `production`.
 
 - `CI` (`.github/workflows/ci.yml`): runs `npm ci`, lint, build, and Playwright against the locally served
   production build on PRs and pushes to `main`, independent of deployment timing.
-- `Promote main -> production` (`.github/workflows/promote-to-production.yml`): weekly and manually triggered workflow that re-runs lint/build and then pushes `main` directly to `production`.
-	- Includes Playwright E2E checks against the `main` URL.
+- `Promote main -> production` (`.github/workflows/promote-to-production.yml`): weekly and manually triggered workflow that checks the latest `main` push CI run for the selected commit and pushes that exact commit to `production` only if CI succeeded.
+	- Missing, incomplete, or unsuccessful CI blocks promotion; the workflow does not rerun tests against the deployed `main` URL.
 	- Runs every Friday at 4:17 PM `America/Denver`.
 
 

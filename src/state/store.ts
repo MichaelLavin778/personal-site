@@ -6,6 +6,7 @@ import pokemonGenerationsReducer from './pokemonGenerationsSlice'
 import pokemonMovesReducer from './pokemonMovesSlice'
 import pokemonReducer from './pokemonSlice'
 import pokemonTypesReducer from './pokemonTypesSlice'
+import { resourceLists } from './resourceLists'
 
 const pokemonRootReducer = combineReducers({
 	pokemon: pokemonReducer,
@@ -19,7 +20,9 @@ const pokemonRootReducer = combineReducers({
 const store = configureStore({
 	reducer: {
 		pokemon: pokemonRootReducer,
+		[resourceLists.reducerPath]: resourceLists.reducer,
 	},
+	middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(resourceLists.middleware),
 	devTools: false,
 })
 

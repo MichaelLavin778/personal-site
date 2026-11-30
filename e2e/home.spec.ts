@@ -37,7 +37,7 @@ test('Showcase hover and keyboard navigation expose the available links without 
     await expect(menu.getByText('RuneLite plugins')).toBeVisible();
     const divider = menu.locator('.MuiDivider-root');
     await expect(divider).toBeVisible();
-    const movesBounds = await menu.getByLabel('Moves (under construction)').boundingBox();
+    const movesBounds = await menu.getByRole('link', { name: 'Moves' }).boundingBox();
     const dividerBounds = await divider.boundingBox();
     const pluginsBounds = await menu.getByText('RuneLite plugins').boundingBox();
     expect(movesBounds!.height).toBeLessThanOrEqual(40);
@@ -52,9 +52,9 @@ test('Showcase hover and keyboard navigation expose the available links without 
     }
     await expect(menu.getByRole('link', { name: 'UnPolledScape' }).locator('svg[aria-hidden="true"]')).toBeVisible();
     for (const name of ['Abilities', 'Items', 'Moves']) {
-        const entry = menu.getByLabel(`${name} (under construction)`);
-        await expect(entry).toHaveAttribute('aria-disabled', 'true');
-        await expect(entry.locator('svg')).toBeVisible();
+        const entry = menu.getByRole('link', { name, exact: true });
+        await expect(entry).toHaveAttribute('href', `/showcase/${name.toLowerCase()}`);
+        await expect(entry.locator('svg[aria-hidden="true"]')).toBeVisible();
     }
     for (const [name, url] of [
         ['Extended Ignore List', 'https://github.com/MichaelLavin778/ExtendedIgnoreList'],

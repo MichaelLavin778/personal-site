@@ -1,6 +1,22 @@
 import { expect, test } from '@playwright/test';
 import { expectSearchParam, getPokemonSelector, openMockedShowcase } from './common/showcase';
 
+test('item full-page link follows modal navigation and browser Back restores the dialog', async ({ page }) => {
+    await openMockedShowcase(page, { pokemon: 'bulbasaur', tab: 'description', item: 'oran-berry' });
+    const dialog = page.getByRole('dialog');
+    const fullPage = dialog.getByRole('link', { name: 'Open item full page' });
+    await expect(fullPage).toHaveAttribute('href', '/showcase/items?item=oran-berry');
+    await dialog.getByRole('button', { name: 'next item' }).click();
+    await expect(fullPage).toHaveAttribute('href', '/showcase/items?item=miracle-seed');
+    await fullPage.click();
+    await expect(page).toHaveURL('/showcase/items?item=miracle-seed');
+    await expect(page.getByRole('heading', { name: 'Miracle Seed', exact: true })).toBeVisible();
+    await page.goBack();
+    await expect(dialog.getByText('Miracle Seed', { exact: true })).toBeVisible();
+    await expectSearchParam(page, 'tab', 'description');
+    await expectSearchParam(page, 'item', 'miracle-seed');
+});
+
 test('held items open with keyboard, show English details, and navigate using cached data', async ({ page }) => {
     let oranRequests = 0;
     page.on('request', (request) => {

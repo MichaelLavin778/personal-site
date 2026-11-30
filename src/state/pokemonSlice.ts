@@ -2,6 +2,7 @@ import { type PayloadAction, createAsyncThunk, createSelector, createSlice } fro
 import { getPokemonSpeciesName, isSelectablePokemonForm } from '../helpers/pokemonForms';
 import type { Pokemon } from '../model/Pokemon';
 import type { PokemonGender, PokemonItemSimple, PokemonVariant } from '../model/PokemonVariant';
+import { resourceListErrorMessage, resourceLists } from './resourceLists';
 import type { RootState } from './store';
 
 const initialState: Pokemon[] = [];
@@ -17,20 +18,12 @@ export const loadPokemonList = createAsyncThunk<
 >('pokemon/pokemonList', async (_: void, thunkAPI) => {
 	isPokemonListRequestInFlight = true;
 	try {
-		const [species, pokemon] = await Promise.all([
-			'https://pokeapi.co/api/v2/pokemon-species?limit=100000',
-			'https://pokeapi.co/api/v2/pokemon?limit=100000',
-		].map(async (url) => {
-			const res = await fetch(url);
-			if (!res.ok) throw Error(`Failed to fetch: ${res.status} ${res.statusText}`);
-			const json: { results: PokemonItemSimple[] } = await res.json();
-			if (!Array.isArray(json.results)) throw Error('Invalid Pokémon list');
-			return json.results;
-		}));
+		const [species, pokemon] = await Promise.all((['pokemon-species', 'pokemon'] as const).map(resource =>
+			thunkAPI.dispatch(resourceLists.endpoints.resourceList.initiate(resource, { subscribe: false })).unwrap()
+		));
 		return { species, forms: pokemon.filter(({ name }) => isSelectablePokemonForm(name)) };
 	} catch (err: unknown) {
-		const message = (err as Error)?.message ?? String(err);
-		return thunkAPI.rejectWithValue(message);
+		return thunkAPI.rejectWithValue(resourceListErrorMessage(err));
 	} finally {
 		isPokemonListRequestInFlight = false;
 	}
@@ -219,19 +212,4 @@ export const getDefaultPokemonVariant = (state: RootState, pokemonName: string) 
 	return varieties.find((variant) => variant.is_default) ??
 		varieties.find((variant) => !isSelectablePokemonForm(variant.name));
 }
-export const getPokemonIndex = (state: RootState, pokemonName: string) =>
-	getPokemonOptions(state).findIndex((p) => p.name === pokemonName)
-export const getPreviousPokemon = (state: RootState, pokemonName: string) => {
-	const pokemonList = getPokemonOptions(state);
-	const index = getPokemonIndex(state, pokemonName);
-	return index > 0 ? pokemonList[index - 1] : undefined;
-}
-export const getNextPokemon = (state: RootState, pokemonName: string) => {
-	const pokemonList = getPokemonOptions(state);
-	const index = getPokemonIndex(state, pokemonName);
-	return (index >= 0 && index < pokemonList.length - 1
-		? pokemonList[index + 1]
-		: undefined);
-}
-
 export default pokemonSlice.reducer

@@ -24,6 +24,7 @@ type AbilityPokemonEntry = {
 
 export type AbilityApiResponse = {
 	name: string
+	generation?: { name: string }
 	effect_entries?: AbilityEffectEntry[]
 	flavor_text_entries?: AbilityFlavorTextEntry[]
 	pokemon?: AbilityPokemonEntry[]
@@ -46,11 +47,12 @@ export const loadAbilityDetails = createAsyncThunk<
 	{ rejectValue: string; state: RootState }
 >('abilities/loadOne', async (apiUrl: string, thunkAPI) => {
 	try {
-		const res = await fetch(apiUrl)
+		const res = await fetch(apiUrl, { signal: thunkAPI.signal })
 		if (!res.ok) throw Error(`Failed to fetch ability: ${res.status} ${res.statusText}`)
 
-		const json = (await res.json()) as AbilityApiResponse
-		return { url: apiUrl, ability: json }
+		const ability: AbilityApiResponse = await res.json()
+		if (!ability?.name) throw Error('Invalid ability response')
+		return { url: apiUrl, ability }
 	} catch (err: unknown) {
 		const message = (err as Error)?.message ?? String(err)
 		return thunkAPI.rejectWithValue(message)

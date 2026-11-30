@@ -1,8 +1,8 @@
-import CloseIcon from "@mui/icons-material/Close";
 import NavigateBeforeIcon from "@mui/icons-material/NavigateBefore";
 import NavigateNextIcon from "@mui/icons-material/NavigateNext";
 import {
     Box,
+    Button,
     CircularProgress,
     Dialog,
     DialogContent,
@@ -20,8 +20,11 @@ import { getPokemonSpeciesForVariants } from "../../helpers/pokemonSpecies";
 import { useAppDispatch, useAppSelector } from "../../hooks/hooks";
 import { useHorizontalSwipeNavigation } from "../../hooks/useHorizontalSwipeNavigation";
 import type { PokemonAbility, PokemonVariant } from "../../model/PokemonVariant";
+import { showcaseCatalogs } from "../../model/showcaseCatalogs";
 import { type AbilityFetchState, loadAbilityDetails, selectAbilityFetchStateByUrl } from "../../state/abilitySlice";
 import { getPokemonList } from "../../state/pokemonSlice";
+import ModalTitleActions from "./ModalTitleActions";
+import ResourceDescription from "./ResourceDescription";
 
 
 type AbilityModalProps = {
@@ -68,6 +71,7 @@ const AbilityModal = ({
     }, [location.hash, location.search, navigate, setAbility]);
 
     const selectedUrl = selectedAbility?.ability.url ?? '';
+    const selectedAbilityName = pokemon.abilities?.find(entry => entry.ability.url === selectedUrl)?.ability.name;
 
     const selectedFetchState: AbilityFetchState = useAppSelector((state) =>
         selectAbilityFetchStateByUrl(state, selectedUrl)
@@ -77,28 +81,11 @@ const AbilityModal = ({
     useEffect(() => {
         if (!selectedAbility) return;
         if (!selectedUrl) return;
-        if (selectedFetchState.status === 'loading' || selectedFetchState.status === 'success') return;
+        if (selectedFetchState.status !== 'idle') return;
 
         dispatch(loadAbilityDetails(selectedUrl));
 
     }, [dispatch, selectedAbility, selectedFetchState.status, selectedUrl]);
-
-    const { selectedShortEffect, selectedEffect, selectedFlavorText } = useMemo(() => {
-        if (selectedFetchState.status !== 'success')
-            return { selectedShortEffect: '', selectedEffect: '', selectedFlavorText: '' };
-
-        const ability = selectedFetchState.ability;
-        const enEffect = (ability.effect_entries ?? []).find(e => e.language?.name === 'en');
-        const enFlavor = (ability.flavor_text_entries ?? []).find(e => e.language?.name === 'en');
-
-        const normalize = (s: string) => s.replaceAll('\f', '\n').trim();
-
-        return {
-            selectedShortEffect: enEffect?.short_effect ? normalize(enEffect.short_effect) : '',
-            selectedEffect: enEffect?.effect ? normalize(enEffect.effect) : '',
-            selectedFlavorText: enFlavor?.flavor_text ? normalize(enFlavor.flavor_text) : '',
-        };
-    }, [selectedFetchState]);
 
     const selectedAbilityIndex = useMemo(() => {
         if (!selectedAbility) return -1;
@@ -241,22 +228,20 @@ const AbilityModal = ({
                 },
             }}
         >
-            <DialogTitle id="ability-info-title" sx={{ pl: dialogNavGutterSx, pr: dialogNavGutterSx }}>
-                <Typography component="span">
-                    {selectedLabel || 'Ability'}
-                </Typography>
-                {!!selectedAbility?.is_hidden && (
-                    <Typography component="span" variant="body2" color="textSecondary" sx={{ ml: 1 }}>
-                        (hidden)
+            <DialogTitle id="ability-info-title" sx={{
+                pl: dialogNavGutterSx, pr: 1, display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between',
+            }}>
+                <Box sx={{ minWidth: 0, overflowWrap: 'anywhere', py: 0.5 }}>
+                    <Typography component="span">
+                        {selectedLabel || 'Ability'}
                     </Typography>
-                )}
-                <IconButton
-                    aria-label="close ability info"
-                    onClick={() => setAbility(null)}
-                    sx={{ position: 'absolute', right: 8, top: 8 }}
-                >
-                    <CloseIcon />
-                </IconButton>
+                    {!!selectedAbility?.is_hidden && (
+                        <Typography component="span" variant="body2" color="textSecondary" sx={{ ml: 1 }}>
+                            (hidden)
+                        </Typography>
+                    )}
+                </Box>
+                <ModalTitleActions catalog={showcaseCatalogs[0]} name={selectedAbilityName} onClose={() => setAbility(null)} />
             </DialogTitle>
 
             {/* Ability navigation buttons */}
@@ -319,6 +304,7 @@ const AbilityModal = ({
                 {selectedFetchState.status === 'error' && (
                     <Typography color="error" sx={{ mb: 2 }}>
                         {selectedFetchState.message}
+                        <Button onClick={() => dispatch(loadAbilityDetails(selectedUrl))}>Retry</Button>
                     </Typography>
                 )}
 
@@ -331,20 +317,8 @@ const AbilityModal = ({
                     }}
                 >
                     {/* Left column: ability text */}
-                    <Stack spacing={1.5}>
-                        <Box>
-                            <Typography variant="caption" color="textSecondary">Short effect</Typography>
-                            <Typography>{selectedShortEffect || '-'}</Typography>
-                        </Box>
-                        <Box>
-                            <Typography variant="caption" color="textSecondary">Effect</Typography>
-                            <Typography sx={{ whiteSpace: 'pre-wrap' }}>{selectedEffect || '-'}</Typography>
-                        </Box>
-                        <Box>
-                            <Typography variant="caption" color="textSecondary">Flavor text</Typography>
-                            <Typography sx={{ whiteSpace: 'pre-wrap' }}>{selectedFlavorText || '-'}</Typography>
-                        </Box>
-                    </Stack>
+                    <ResourceDescription
+                        resource={selectedFetchState.status === 'success' ? selectedFetchState.ability : undefined} />
 
                     {/* Right column: pokemon list */}
                     <Box>

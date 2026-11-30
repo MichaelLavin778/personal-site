@@ -1,8 +1,8 @@
-import CloseIcon from "@mui/icons-material/Close";
 import NavigateBeforeIcon from "@mui/icons-material/NavigateBefore";
 import NavigateNextIcon from "@mui/icons-material/NavigateNext";
 import {
     Box,
+    Button,
     CircularProgress,
     Dialog,
     DialogContent,
@@ -19,16 +19,19 @@ import {
     useCallback,
     useEffect,
     useMemo,
-    useRef,
-    useState
+    useRef
 } from "react";
 import { Link as RouterLink } from "react-router-dom";
 import { toTitleCase } from "../../helpers/common";
 import { getPokemonSpeciesForVariants } from "../../helpers/pokemonSpecies";
 import { useAppDispatch, useAppSelector } from "../../hooks/hooks";
 import { useHorizontalSwipeNavigation } from "../../hooks/useHorizontalSwipeNavigation";
-import { loadMove, selectMoveByName } from "../../state/pokemonMovesSlice";
+import { showcaseCatalogs } from "../../model/showcaseCatalogs";
+import { loadMove, selectMoveFetchState } from "../../state/pokemonMovesSlice";
 import { getPokemonList } from "../../state/pokemonSlice";
+import ModalTitleActions from "./ModalTitleActions";
+import MoveStats from "./MoveStats";
+import ResourceDescription from "./ResourceDescription";
 import Type from "./Type";
 
 export type MoveRow = {
@@ -56,12 +59,13 @@ const MoveModal = ({
 }: MoveModalProps) => {
     const dispatch = useAppDispatch();
 
-    const [selectedMoveStatus, setSelectedMoveStatus] = useState<'idle' | 'loading' | 'error'>('idle');
-    const [selectedMoveError, setSelectedMoveError] = useState('');
     const dialogContentRef = useRef<HTMLDivElement | null>(null);
     const lastWheelNavAtRef = useRef<number>(0);
 
-    const selectedMove = useAppSelector((state) => selectMoveByName(state, selectedMoveRow?.rawName));
+    const selectedUrl = selectedMoveRow?.url;
+    const fetchState = useAppSelector(state => selectMoveFetchState(state, selectedMoveRow?.rawName, selectedUrl));
+    const selectedMoveStatus = fetchState.status;
+    const selectedMove = fetchState.status === 'success' ? fetchState.move : undefined;
     const pokemonSpecies = useAppSelector(getPokemonList);
     const selectedMoveIndex = useMemo(() => {
         if (!selectedMoveRow) return -1;
@@ -71,33 +75,8 @@ const MoveModal = ({
     const dialogNavGutterSx = { xs: 6, sm: 7 };
 
     useEffect(() => {
-        if (!selectedMoveRow || !selectedMoveRow?.url) return;
-
-        if (selectedMove) {
-            setSelectedMoveStatus('idle');
-            setSelectedMoveError('');
-            return;
-        }
-
-        let isCurrent = true;
-        setSelectedMoveStatus('loading');
-        setSelectedMoveError('');
-
-        dispatch(loadMove(selectedMoveRow.url))
-            .unwrap()
-            .then(() => {
-                if (isCurrent) setSelectedMoveStatus('idle');
-            })
-            .catch((err: unknown) => {
-                if (!isCurrent) return;
-                setSelectedMoveStatus('error');
-                setSelectedMoveError((err as Error)?.message ?? String(err));
-            });
-
-        return () => {
-            isCurrent = false;
-        };
-    }, [dispatch, selectedMove, selectedMoveRow]);
+        if (selectedUrl && selectedMoveStatus === 'idle') dispatch(loadMove(selectedUrl));
+    }, [dispatch, selectedMoveStatus, selectedUrl]);
 
     const toPrevMove = useCallback(() => {
         if (!canNavigateMoves) return;
@@ -164,20 +143,6 @@ const MoveModal = ({
         e.stopPropagation();
     };
 
-    const { selectedShortEffect, selectedEffect, selectedFlavorText } = useMemo(() => {
-        if (!selectedMove) return { selectedShortEffect: '', selectedEffect: '', selectedFlavorText: '' };
-
-        const enEffect = (selectedMove.effect_entries ?? []).find(e => e.language?.name === 'en');
-        const enFlavor = (selectedMove.flavor_text_entries ?? []).find(e => e.language?.name === 'en');
-        const normalize = (s: string) => s.replaceAll('\f', '\n').trim();
-
-        return {
-            selectedShortEffect: enEffect?.short_effect ? normalize(enEffect.short_effect) : '',
-            selectedEffect: enEffect?.effect ? normalize(enEffect.effect) : '',
-            selectedFlavorText: enFlavor?.flavor_text ? normalize(enFlavor.flavor_text) : '',
-        };
-    }, [selectedMove]);
-
     const learnedByPokemon = useMemo(() => {
         if (!selectedMove) return [];
         return getPokemonSpeciesForVariants(selectedMove.learned_by_pokemon ?? [], pokemonSpecies)
@@ -207,43 +172,44 @@ const MoveModal = ({
                 },
             }}
         >
-            <DialogTitle id="move-info-title" sx={{ pl: dialogNavGutterSx, pr: dialogNavGutterSx }}>
-                <Typography component="span">
-                    {selectedMoveRow?.name ?? 'Move'}
-                </Typography>
-                {!!selectedMove && (
-                    <Stack
-                        direction="row"
-                        spacing={3}
-                        alignItems="center"
-                        component="span"
-                        sx={{ ml: 3, display: 'inline-flex', verticalAlign: 'middle' }}
-                    >
-                        <Type
-                            typeName={selectedMove.type.name}
-                            width="62px"
-                            maxWidth="62px"
-                        />
-                        <Stack direction="row" spacing={1} alignItems="center" component="span" sx={{ display: 'inline-flex' }}>
-                            <Box
-                                component="img"
-                                src={`https://img.pokemondb.net/images/icons/move-${selectedMove.damage_class.name}.png`}
-                                alt={selectedMove.damage_class.name}
-                                sx={{ width: 36, height: 24, objectFit: 'contain' }}
+            <DialogTitle id="move-info-title" sx={{
+                pl: dialogNavGutterSx, pr: 1, display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between',
+            }}>
+                <Box sx={{
+                    minWidth: 0, overflowWrap: 'anywhere', py: 0.5,
+                    display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 2, rowGap: 0.5,
+                }}>
+                    <Typography component="span">
+                        {selectedMoveRow?.name ?? 'Move'}
+                    </Typography>
+                    {!!selectedMove && (
+                        <Stack
+                            direction="row"
+                            spacing={1}
+                            alignItems="center"
+                            component="span"
+                            sx={{ display: 'inline-flex', flexWrap: 'wrap', rowGap: 0.5, maxWidth: '100%' }}
+                        >
+                            <Type
+                                typeName={selectedMove.type.name}
+                                width="62px"
+                                maxWidth="62px"
                             />
-                            <Typography component="span" variant="body2" color="textSecondary" lineHeight={1}>
-                                ({toTitleCase(selectedMove.damage_class.name)})
-                            </Typography>
+                            <Stack direction="row" spacing={1} alignItems="center" component="span" sx={{ display: 'inline-flex' }}>
+                                <Box
+                                    component="img"
+                                    src={`https://img.pokemondb.net/images/icons/move-${selectedMove.damage_class.name}.png`}
+                                    alt={selectedMove.damage_class.name}
+                                    sx={{ width: 36, height: 24, objectFit: 'contain' }}
+                                />
+                                <Typography component="span" variant="body2" color="textSecondary" lineHeight={1}>
+                                    ({toTitleCase(selectedMove.damage_class.name)})
+                                </Typography>
+                            </Stack>
                         </Stack>
-                    </Stack>
-                )}
-                <IconButton
-                    aria-label="close move info"
-                    onClick={() => setMove(null)}
-                    sx={{ position: 'absolute', right: 8, top: 8 }}
-                >
-                    <CloseIcon />
-                </IconButton>
+                    )}
+                </Box>
+                <ModalTitleActions catalog={showcaseCatalogs[2]} name={selectedMoveRow?.rawName} onClose={() => setMove(null)} />
             </DialogTitle>
 
             <IconButton
@@ -301,9 +267,10 @@ const MoveModal = ({
                     </Stack>
                 )}
 
-                {selectedMoveStatus === 'error' && (
+                {fetchState.status === 'error' && (
                     <Typography color="error" sx={{ mb: 2 }}>
-                        {selectedMoveError || 'Failed to load move info.'}
+                        {fetchState.message}
+                        <Button onClick={() => selectedUrl && dispatch(loadMove(selectedUrl))}>Retry</Button>
                     </Typography>
                 )}
 
@@ -316,43 +283,8 @@ const MoveModal = ({
                     }}
                 >
                     <Stack spacing={1.5}>
-                        <Box
-                            sx={{
-                                display: 'grid',
-                                gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
-                                gap: 1,
-                            }}
-                        >
-                            <Box>
-                                <Typography variant="caption" color="textSecondary">Power</Typography>
-                                <Typography>{selectedMove?.power ?? '-'}</Typography>
-                            </Box>
-                            <Box>
-                                <Typography variant="caption" color="textSecondary">Accuracy</Typography>
-                                <Typography>{selectedMove?.accuracy ?? '-'}</Typography>
-                            </Box>
-                            <Box>
-                                <Typography variant="caption" color="textSecondary">PP</Typography>
-                                <Typography>{selectedMove?.pp ?? '-'}</Typography>
-                            </Box>
-                            <Box>
-                                <Typography variant="caption" color="textSecondary">Priority</Typography>
-                                <Typography>{selectedMove?.priority ?? '-'}</Typography>
-                            </Box>
-                        </Box>
-
-                        <Box>
-                            <Typography variant="caption" color="textSecondary">Short effect</Typography>
-                            <Typography>{selectedShortEffect || '-'}</Typography>
-                        </Box>
-                        <Box>
-                            <Typography variant="caption" color="textSecondary">Effect</Typography>
-                            <Typography sx={{ whiteSpace: 'pre-wrap' }}>{selectedEffect || '-'}</Typography>
-                        </Box>
-                        <Box>
-                            <Typography variant="caption" color="textSecondary">Flavor text</Typography>
-                            <Typography sx={{ whiteSpace: 'pre-wrap' }}>{selectedFlavorText || '-'}</Typography>
-                        </Box>
+                        <MoveStats move={selectedMove} />
+                        <ResourceDescription resource={selectedMove} />
                     </Stack>
 
                     <Box

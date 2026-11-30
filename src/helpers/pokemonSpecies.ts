@@ -1,9 +1,8 @@
-import type { Pokemon } from "../model/Pokemon";
 import type { PokemonItemSimple } from "../model/PokemonVariant";
 
 export const getPokemonSpeciesForVariants = (
 	variants: PokemonItemSimple[],
-	pokemonSpecies: Pokemon[]
+	pokemonSpecies: PokemonItemSimple[]
 ) => {
 	const speciesByName = new Map(pokemonSpecies.map((species) => [species.name, species]));
 	const speciesBySpecificity = [...pokemonSpecies].sort((a, b) => b.name.length - a.name.length);

@@ -460,6 +460,7 @@ const movesByName = new Map(
 
 const makeAbility = (name: string) => ({
     name,
+    generation: apiItem('generation', 'generation-iii'),
     effect_entries: [{
         effect: `${name} has a fixture effect.`,
         language: { name: 'en' },
@@ -479,6 +480,8 @@ const makeAbility = (name: string) => ({
 
 const makeItem = (name: string) => ({
     name,
+    category: apiItem('item-category', name === 'oran-berry' ? 'medicine' : 'type-enhancement'),
+    fling_power: name === 'oran-berry' ? 10 : 30,
     sprites: { default: `${ASSET_ROOT}/items/${name}.png` },
     effect_entries: [
         { effect: 'French effect', short_effect: 'French short effect', language: apiItem('language', 'fr') },
@@ -503,7 +506,17 @@ const getResourceName = (pathname: string, resource: string) => {
         : null;
 };
 
-export const mockShowcaseApi = async (page: Page, captureRates: Record<string, number> = {}) => {
+const catalogLists: Record<string, ReturnType<typeof apiItem>[]> = {
+    '/api/v2/ability': ['overgrow', 'chlorophyll', 'drizzle'].map(name => apiItem('ability', name)),
+    '/api/v2/item': ['oran-berry', 'miracle-seed'].map(name => apiItem('item', name)),
+    '/api/v2/move': [...movesByName.keys()].map(name => apiItem('move', name)),
+};
+
+export const mockShowcaseApi = async (
+    page: Page,
+    captureRates: Record<string, number> = {},
+    options: { numericAbilityUrls?: boolean } = {},
+) => {
     await page.route(`${ASSET_ROOT}/**`, async (route) => {
         const contentType = route.request().url().endsWith('.png') ? 'image/png' : 'audio/ogg';
         await route.fulfill({ body: '', contentType, status: 200 });
@@ -515,6 +528,11 @@ export const mockShowcaseApi = async (page: Page, captureRates: Record<string, n
 
     await page.route(`${API_ROOT}/**`, async (route) => {
         const { pathname } = new URL(route.request().url());
+
+        if (catalogLists[pathname]) {
+            await route.fulfill({ json: { results: catalogLists[pathname] } });
+            return;
+        }
 
         if (pathname === '/api/v2/pokemon-species') {
             await route.fulfill({
@@ -576,7 +594,13 @@ export const mockShowcaseApi = async (page: Page, captureRates: Record<string, n
             return;
         }
         if (pokemonName && pokemonVariantsByName.has(pokemonName)) {
-            await route.fulfill({ json: pokemonVariantsByName.get(pokemonName)! });
+            const pokemon = pokemonVariantsByName.get(pokemonName)!;
+            await route.fulfill({ json: options.numericAbilityUrls && pokemonName === 'bulbasaur' ? {
+                ...pokemon,
+                abilities: pokemon.abilities.map(ability => ability.ability.name === 'overgrow' ? {
+                    ...ability, ability: { ...ability.ability, url: `${API_ROOT}/ability/65/` },
+                } : ability),
+            } : pokemon });
             return;
         }
 
@@ -588,7 +612,7 @@ export const mockShowcaseApi = async (page: Page, captureRates: Record<string, n
 
         const abilityName = getResourceName(pathname, 'ability');
         if (abilityName) {
-            await route.fulfill({ json: makeAbility(abilityName) });
+            await route.fulfill({ json: makeAbility(options.numericAbilityUrls && abilityName === '65' ? 'overgrow' : abilityName) });
             return;
         }
 

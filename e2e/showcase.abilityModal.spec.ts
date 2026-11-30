@@ -1,5 +1,25 @@
 import { expect, test } from '@playwright/test';
-import { expectSearchParam, getPokemonSelector, openMockedShowcase } from './common/showcase';
+import { expectSearchParam, getPokemonSelector, mockShowcaseApi, openMockedShowcase } from './common/showcase';
+
+test('ability full-page link uses the selected canonical name even for numeric API URLs', async ({ page }) => {
+    await mockShowcaseApi(page, {}, { numericAbilityUrls: true });
+    await page.goto('/showcase?pokemon=bulbasaur&ability=65');
+    const dialog = page.getByRole('dialog');
+    const fullPage = dialog.getByRole('link', { name: 'Open ability full page' });
+    await expect(fullPage).toHaveAttribute('href', '/showcase/abilities?ability=overgrow');
+    await fullPage.focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL('/showcase/abilities?ability=overgrow');
+    await expect(page.getByRole('heading', { name: 'Overgrow', exact: true })).toBeVisible();
+    await page.goBack();
+    await expect(dialog.getByText('Overgrow', { exact: true })).toBeVisible();
+    await expectSearchParam(page, 'ability', '65');
+    await dialog.getByRole('button', { name: 'next ability' }).click();
+    await expect(fullPage).toHaveAttribute('href', '/showcase/abilities?ability=chlorophyll');
+    await fullPage.click();
+    await expect(page).toHaveURL('/showcase/abilities?ability=chlorophyll');
+    await expect(page.getByRole('heading', { name: 'Chlorophyll', exact: true })).toBeVisible();
+});
 
 test('ability modal opens, navigates between abilities, and closes', async ({ page }) => {
     await openMockedShowcase(page);

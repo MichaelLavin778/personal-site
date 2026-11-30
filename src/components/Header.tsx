@@ -34,13 +34,46 @@ import pokemonIcon from '../assets/pokedex-database-title-icon.svg';
 import { useThemeMode } from '../context/ThemeModeContext';
 import TutorialContext from "../context/TutorialContext";
 import { isMobile } from "../helpers/common";
+import { showcaseCatalogs } from "../model/showcaseCatalogs";
 
-const ConstructionCone = () => (
-	<SvgIcon fontSize="small" aria-hidden="true" sx={{ color: '#f57c00', ml: 1 }}>
-		<path d="M10 3h4l5 15H5L10 3zM3 19h18v2H3z" />
-		<path d="M8.7 11h6.6l.7 2H8l.7-2z" fill="#fff" />
+const AbilityIcon = () => (
+	<SvgIcon viewBox="0 0 32 32" aria-hidden="true">
+		<path d="M16 2 27 6v8c0 7-4.5 12-11 16C9.5 26 5 21 5 14V6z"
+			fill="#7053a4" stroke="#382d5c" strokeWidth="1.5" strokeLinejoin="round" />
+		<path d="m16 7 1.8 5.2 5.2 1.8-5.2 1.8L16 21l-1.8-5.2L9 14l5.2-1.8z"
+			fill="#ffdf73" stroke="#fff1b1" strokeWidth=".7" strokeLinejoin="round" />
 	</SvgIcon>
 );
+
+const ItemIcon = () => (
+	<SvgIcon viewBox="0 0 32 32" aria-hidden="true">
+		<path d="M15.5 10c-4-1-5.5-4-5-7 3.5 0 5.8 1.8 6.2 5.2C18 4.8 21 4 24 4c-.3 3.4-2.8 5.4-6.5 6"
+			fill="#65a944" stroke="#376c34" strokeWidth="1.5" strokeLinejoin="round" />
+		<path d="M16 9c-6.6-2-11 3-10 9.5C7 25 11.1 29 16 29s9-4 10-10.5C27 12 22.6 7 16 9z"
+			fill="#568ed0" stroke="#28558d" strokeWidth="1.5" strokeLinejoin="round" />
+		<path d="M10 15c.2-1.5 1-2.4 2-2.9" fill="none" stroke="#cbeaff" strokeWidth="2"
+			strokeLinecap="round" />
+		<circle cx="13" cy="21" r="1" fill="#cbeaff" />
+		<circle cx="19" cy="24" r="1" fill="#cbeaff" />
+		<circle cx="21" cy="18" r="1" fill="#cbeaff" />
+	</SvgIcon>
+);
+
+const MoveIcon = () => (
+	<SvgIcon viewBox="0 0 32 32" aria-hidden="true">
+		<circle cx="16" cy="16" r="13" fill="#dfc76a" stroke="#735d2d" strokeWidth="1.5" />
+		<path d="M7.5 13A9 9 0 0 1 19 7.5M24.5 19A9 9 0 0 1 13 24.5"
+			fill="none" stroke="#fff0b0" strokeWidth="1.5" strokeLinecap="round" />
+		<circle cx="16" cy="16" r="5" fill="#b85c55" stroke="#735d2d" strokeWidth="1.5" />
+		<circle cx="16" cy="16" r="1.7" fill="#fff5d5" />
+	</SvgIcon>
+);
+
+const catalogIcons = { ability: <AbilityIcon />, item: <ItemIcon />, move: <MoveIcon /> };
+const pokemonLinks = [
+	{ title: 'Pokémon', path: '/showcase', icon: <Box component="img" src={pokemonIcon} alt="" width={24} height={24} /> },
+	...showcaseCatalogs.map(({ title, path, resource }) => ({ title, path, icon: catalogIcons[resource] })),
+];
 
 const UnPolledScapeIcon = () => (
 	<SvgIcon viewBox="0 0 32 32" aria-hidden="true">
@@ -61,19 +94,13 @@ const ShowcaseLinks = ({ onNavigate }: { onNavigate: () => void }) => (
 			'& .MuiListSubheader-root': { lineHeight: '32px' },
 		}}>
 			<ListSubheader disableSticky>Pokémon site</ListSubheader>
-			<ListItemButton component={RouterLink} to="/showcase" onClick={e => {
-				if (window.location.pathname === '/showcase') e.preventDefault();
-				onNavigate();
-			}}>
-				<ListItemIcon sx={{ minWidth: 32 }}>
-					<Box component="img" src={pokemonIcon} alt="" width={24} height={24} />
-				</ListItemIcon>
-				<ListItemText primary="Pokémon" />
-			</ListItemButton>
-			{['Abilities', 'Items', 'Moves'].map(label => (
-				<ListItemButton key={label} disabled aria-label={`${label} (under construction)`}>
-					<ListItemText primary={label} />
-					<ConstructionCone />
+			{pokemonLinks.map(({ title, path, icon }) => (
+				<ListItemButton key={path} component={RouterLink} to={path} onClick={event => {
+					if (window.location.pathname === path) event.preventDefault();
+					onNavigate();
+				}}>
+					<ListItemIcon sx={{ minWidth: 32 }}>{icon}</ListItemIcon>
+					<ListItemText primary={title} />
 				</ListItemButton>
 			))}
 			<Divider component="li" sx={{ my: 0.5 }} />

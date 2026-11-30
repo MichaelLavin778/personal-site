@@ -4,6 +4,8 @@ import type { RootState } from './store';
 
 export type ItemApiResponse = {
     name: string;
+    category?: PokemonItemSimple;
+    fling_power?: number | null;
     sprites: { default: string | null };
     effect_entries: { effect: string; short_effect: string; language: PokemonItemSimple }[];
     flavor_text_entries: { text: string; language: PokemonItemSimple }[];

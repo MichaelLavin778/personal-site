@@ -1,5 +1,4 @@
-import SearchIcon from "@mui/icons-material/Search";
-import { Autocomplete, Box, InputAdornment, Paper, TextField, Typography } from "@mui/material";
+import { Box, Paper, Typography } from "@mui/material";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import ShowcaseBottomContext from "../../context/ShowcaseBottomContext";
@@ -9,12 +8,11 @@ import { useAppDispatch, useAppSelector } from "../../hooks/hooks";
 import { useElementRect } from "../../hooks/useElementRect";
 import { useViewportSize } from "../../hooks/useViewportSize";
 import { headerFooterPaddingPx } from "../../model/common";
-import type { PokemonItemSimple } from "../../model/PokemonVariant";
 import { loadAllPokemonMoves } from "../../state/pokemonMovesSlice";
-import { getDefaultPokemonVariant, getNextPokemon, getPokemon, getPokemonOptions, getPreviousPokemon, loadPokemon, loadPokemonVariant } from "../../state/pokemonSlice";
+import { getDefaultPokemonVariant, getPokemon, getPokemonOptions, loadPokemon, loadPokemonVariant } from "../../state/pokemonSlice";
 import PokemonDetails, { type PokemonDetailsTab } from "./PokemonDetails";
-import PokemonNavigationButton from "./PokemonNavigationButton";
 import ShowcaseContainer from "./ShowcaseContainer";
+import ShowcaseNavigation from "./ShowcaseNavigation";
 
 const ShowcaseBody = () => {
 	const location = useLocation();
@@ -29,8 +27,6 @@ const ShowcaseBody = () => {
 
 	const currentPokemon = useAppSelector((state) => getPokemon(state, currentPokemonName));
 	const currentPokemonVariant = useAppSelector((state) => getDefaultPokemonVariant(state, currentPokemonName));
-	const previousPokemon = useAppSelector((state) => getPreviousPokemon(state, currentPokemonName));
-	const nextPokemon = useAppSelector((state) => getNextPokemon(state, currentPokemonName));
 	const currentPokemonId = currentPokemon?.id;
 	const currentPokemonUrl = currentPokemon?.url;
 	const currentPokemonVariantId = currentPokemonVariant?.id;
@@ -130,79 +126,8 @@ const ShowcaseBody = () => {
 			<Paper elevation={4} sx={{ width: '100%', p: 1.25 }} ref={paperRef}>
 				<ShowcaseBottomContext.Provider value={heightContextValue}>
 					<Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-						<Box
-							sx={{
-								display: 'grid',
-								gridTemplateColumns: {
-									xs: 'minmax(0, 1fr) minmax(0, 1fr)',
-									sm: 'minmax(126px, 1fr) minmax(220px, 400px) minmax(126px, 1fr)',
-								},
-								gridTemplateAreas: {
-									xs: '"selector selector" "previous next"',
-									sm: '"previous selector next"',
-								},
-								gap: 1,
-								alignItems: 'center',
-								width: '100%',
-								maxWidth: 850,
-								mx: 'auto',
-							}}
-						>
-							<Box sx={{ gridArea: 'previous' }}>
-								<PokemonNavigationButton
-									direction="previous"
-									pokemon={previousPokemon}
-									onClick={() => previousPokemon && selectPokemonName(previousPokemon.name)}
-								/>
-							</Box>
-							<Box sx={{ gridArea: 'selector', display: 'flex', gap: 1, minWidth: 0 }}>
-								<Autocomplete<PokemonItemSimple, false, boolean, false>
-									options={pokemonList}
-									clearOnBlur={true}
-									getOptionLabel={(option) => {
-										const name = typeof option === 'string' ? option : option.name;
-										return getPokemonLabel(name) ?? name;
-									}}
-									renderInput={(params) => (
-										<TextField
-											{...params}
-											label="Pokemon"
-											slotProps={{
-												htmlInput: {
-													...params.inputProps,
-													autoCorrect: 'off',
-												},
-												input: {
-													...params.InputProps,
-													startAdornment: (
-														<InputAdornment position="start">
-															<SearchIcon />
-														</InputAdornment>
-													),
-												},
-											}}
-										/>
-									)}
-									value={pokemonList.find((pokemon) => pokemon.name === currentPokemonName) ?? null}
-									isOptionEqualToValue={(option, value) => option.name === value.name}
-									disableClearable={true}
-									slotProps={{ popper: { sx: { zIndex: theme => theme.zIndex.appBar - 1 } } }}
-									onChange={(_event, value) => {
-										const name = typeof value === 'string' ? value : value?.name;
-										if (!name) return;
-										selectPokemonName(name);
-									}}
-									sx={{ flex: 1, minWidth: 0 }}
-								/>
-							</Box>
-							<Box sx={{ gridArea: 'next' }}>
-								<PokemonNavigationButton
-									direction="next"
-									pokemon={nextPokemon}
-									onClick={() => nextPokemon && selectPokemonName(nextPokemon.name)}
-								/>
-							</Box>
-						</Box>
+						<ShowcaseNavigation label="Pokemon" options={pokemonList} selectedName={currentPokemonName}
+							getLabel={getPokemonLabel} onSelect={selectPokemonName} />
 						<PokemonDetails
 							pokemon={currentPokemonVariantId ? currentPokemonVariant : undefined}
 							pokemonName={currentPokemonName}

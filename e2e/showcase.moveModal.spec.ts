@@ -7,6 +7,21 @@ import {
     waitForMoveRows,
 } from './common/showcase';
 
+test('move full-page link follows modal navigation and browser Back restores the dialog', async ({ page }) => {
+    await openMockedShowcase(page, { pokemon: 'bulbasaur', move: 'tackle' });
+    const dialog = page.getByRole('dialog');
+    const fullPage = dialog.getByRole('link', { name: 'Open move full page' });
+    await expect(fullPage).toHaveAttribute('href', '/showcase/moves?move=tackle');
+    await dialog.getByRole('button', { name: 'next move' }).click();
+    await expect(fullPage).toHaveAttribute('href', '/showcase/moves?move=growl');
+    await fullPage.click();
+    await expect(page).toHaveURL('/showcase/moves?move=growl');
+    await expect(page.getByRole('heading', { name: 'Growl', exact: true })).toBeVisible();
+    await page.goBack();
+    await expect(dialog.getByText('Growl', { exact: true })).toBeVisible();
+    await expectSearchParam(page, 'move', 'growl');
+});
+
 test('move modal opens, navigates between moves, and closes', async ({ page }) => {
     await openMockedShowcase(page);
     await waitForMoveRows(page);

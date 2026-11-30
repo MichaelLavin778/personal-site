@@ -4,11 +4,23 @@ import type { PokemonsMove } from '../model/PokemonVariant';
 import type { PokemonMove } from '../model/PokemonMove';
 import type { RootState } from './store';
 
-const initialState: Record<string, PokemonMove> = {}
+type MoveRequest = { status: 'idle' | 'loading' } | { status: 'error'; message: string };
+const idleRequest: MoveRequest = { status: 'idle' };
+const initialState: { byName: Record<string, PokemonMove>; requests: Record<string, MoveRequest> } = {
+    byName: {}, requests: {},
+};
 const moveRequestsInFlight = new Set<string>();
 
 const getMoveNameFromApiUrl = (apiUrl: string) =>
     apiUrl.split('/').filter(Boolean).at(-1);
+
+const fetchMove = async (url: string, signal?: AbortSignal): Promise<PokemonMove> => {
+    const response = await fetch(url, { signal });
+    if (!response.ok) throw new Error(`Failed to fetch: ${response.status} ${response.statusText}`);
+    const move: PokemonMove = await response.json();
+    if (!move?.name || !move.type?.name || !move.damage_class?.name) throw new Error('Invalid move response');
+    return move;
+};
 
 // Batched partial updates (apply many partial updates in a single dispatch)
 const updateMovesBatch = createAction<PokemonMove[]>('moves/partialUpdateBatch')
@@ -53,11 +65,7 @@ export const loadAllPokemonMoves = createAsyncThunk<
         // once it reaches chunkSize.
         const tasks = apisToLoad.map((api) =>
             limit(async () => {
-                const res = await fetch(api);
-                if (!res.ok) throw Error(`Failed to fetch: ${res.status} ${res.statusText}`);
-
-                const json = await res.json();
-                const move = json as PokemonMove;
+                const move = await fetchMove(api);
                 // push into buffer for batched dispatch
                 buffer.push(move);
                 if (buffer.length >= chunkSize) flushBuffer();
@@ -84,20 +92,16 @@ export const loadAllPokemonMoves = createAsyncThunk<
 export const loadMove = createAsyncThunk<
     PokemonMove,
     string,
-    { rejectValue: string }
+    { rejectValue: string; state: RootState }
 >('pokemon/move', async (apiUrl, thunkAPI) => {
     try {
-        const res = await fetch(apiUrl);
-        if (!res.ok) throw Error(`Failed to fetch: ${res.status} ${res.statusText}`);
-
-        const json = await res.json();
-        const results: PokemonMove = json;
-
-        return results;
+        return await fetchMove(apiUrl, thunkAPI.signal);
     } catch (err: unknown) {
         const message = (err as Error)?.message ?? String(err);
         return thunkAPI.rejectWithValue(message);
     }
+}, {
+    condition: (url, { getState }) => getState().pokemon.moves.requests[url]?.status !== 'loading',
 })
 
 export const pokemonMovesSlice = createSlice({
@@ -107,19 +111,33 @@ export const pokemonMovesSlice = createSlice({
     extraReducers: (builder) => {
         builder
             .addCase(updateMovesBatch, (state, action: PayloadAction<PokemonMove[]>) => {
-                action.payload.forEach(m => state[m.name] = m);
+                action.payload.forEach(m => state.byName[m.name] = m);
             })
-            .addCase(loadMove.fulfilled, (state, action: PayloadAction<PokemonMove>) => {
-                const key = action.payload.name;
-                state[key] = action.payload;
+            .addCase(loadMove.pending, (state, action) => {
+                state.requests[action.meta.arg] = { status: 'loading' };
+            })
+            .addCase(loadMove.fulfilled, (state, action) => {
+                state.byName[action.payload.name] = action.payload;
+                delete state.requests[action.meta.arg];
+            })
+            .addCase(loadMove.rejected, (state, action) => {
+                state.requests[action.meta.arg] = {
+                    status: 'error', message: action.payload ?? action.error.message ?? 'Failed to fetch move',
+                };
             })
     },
 })
 
 
-export const selectAllMoves = (state: RootState) => state.pokemon.moves
+export const selectAllMoves = (state: RootState) => state.pokemon.moves.byName
 export const selectMoveByName = (state: RootState, moveName?: string) =>
     moveName ? selectAllMoves(state)[moveName] : undefined;
+
+export const selectMoveFetchState = createSelector(
+    [selectMoveByName, (state: RootState, _name?: string, url?: string) =>
+        (url && state.pokemon.moves.requests[url]) || idleRequest],
+    (move, request) => move ? { status: 'success' as const, move } : request
+);
 
 export const makeSelectPokemonMoves = () => {
     let previousResult: PokemonMove[] = [];
