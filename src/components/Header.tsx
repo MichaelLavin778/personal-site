@@ -53,6 +53,9 @@ const UnPolledScapeIcon = () => (
 	</SvgIcon>
 );
 
+const isCurrentPath = (to: string) =>
+	window.location.pathname.replace(/\/+$/, '') === to.replace(/\/+$/, '');
+
 const ShowcaseLinks = ({ onNavigate }: { onNavigate: () => void }) => (
 	<Box component="nav" aria-label="Showcase sections">
 		<List disablePadding dense sx={{
@@ -62,7 +65,7 @@ const ShowcaseLinks = ({ onNavigate }: { onNavigate: () => void }) => (
 		}}>
 			<ListSubheader disableSticky>Pokémon site</ListSubheader>
 			<ListItemButton component={RouterLink} to="/showcase" onClick={e => {
-				if (window.location.pathname === '/showcase') e.preventDefault();
+				if (isCurrentPath('/showcase')) e.preventDefault();
 				onNavigate();
 			}}>
 				<ListItemIcon sx={{ minWidth: 32 }}>
@@ -119,7 +122,7 @@ const Header = () => {
 		e: ReactMouseEvent<HTMLAnchorElement, MouseEvent>,
 		to: string
 	) => {
-		if (window.location.pathname === to) e.preventDefault();
+		if (isCurrentPath(to)) e.preventDefault();
 	};
 
 	return (

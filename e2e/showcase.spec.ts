@@ -17,6 +17,8 @@ test('showcase favicon survives direct navigation and refresh', async ({ page })
 
 test('Showcase menu appears above the open Pokémon dropdown', async ({ page }) => {
     await openMockedShowcase(page);
+    await expect(page).toHaveURL(/\/showcase\/?\?pokemon=bulbasaur$/);
+    const currentUrl = page.url();
     await getPokemonSelector(page).click();
     const pokemonDropdown = page.getByRole('listbox');
     await expect(pokemonDropdown).toBeVisible();
@@ -36,7 +38,7 @@ test('Showcase menu appears above the open Pokémon dropdown', async ({ page }) 
         element.contains(document.elementFromPoint(point.x, point.y)),
     { x: (left + right) / 2, y: (top + bottom) / 2 })).toBe(true);
     await menu.getByRole('link', { name: 'Pokémon' }).click();
-    await expect(page).toHaveURL('/showcase?pokemon=bulbasaur');
+    await expect(page).toHaveURL(currentUrl);
     await getPokemonSelector(page).click();
     await page.getByRole('option', { name: 'Ivysaur', exact: true }).click();
     await expectSearchParam(page, 'pokemon', 'ivysaur');
