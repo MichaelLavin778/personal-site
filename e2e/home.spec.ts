@@ -90,10 +90,14 @@ test('Showcase hover and keyboard navigation expose the available links without 
     await page.goto('/');
     await showcase.click();
     await expect(page).toHaveURL('/showcase');
-    await page.goto('/showcase?pokemon=ivysaur&tab=description');
-    await showcase.hover();
-    await menu.getByRole('link', { name: 'Pokémon' }).click();
-    await expect(page).toHaveURL('/showcase?pokemon=ivysaur&tab=description');
-    await showcase.click();
-    await expect(page).toHaveURL('/showcase?pokemon=ivysaur&tab=description');
+    for (const path of ['/showcase', '/showcase/']) {
+        await page.goto(`${path}?pokemon=ivysaur&tab=description`);
+        await expect(page).toHaveURL(/\/showcase\/?\?pokemon=ivysaur&tab=description$/);
+        const currentUrl = page.url();
+        await showcase.hover();
+        await menu.getByRole('link', { name: 'Pokémon' }).click();
+        await expect(page).toHaveURL(currentUrl);
+        await showcase.click();
+        await expect(page).toHaveURL(currentUrl);
+    }
 });

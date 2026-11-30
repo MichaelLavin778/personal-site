@@ -142,6 +142,17 @@ test('mobile header uses drawer navigation and footer carousel controls', async 
     await header.getByRole('button', { name: 'open navigation menu' }).click();
     await page.getByRole('link', { name: 'Showcase', exact: true }).click();
     await expect(page).toHaveURL('/showcase');
+
+    await page.goto('/showcase/?pokemon=ivysaur&tab=description');
+    await expect(page).toHaveURL(/\/showcase\/\?pokemon=ivysaur&tab=description$/);
+    const currentUrl = page.url();
+    await header.getByRole('button', { name: 'open navigation menu' }).click();
+    await sectionsToggle.click();
+    await sections.getByRole('link', { name: 'Pokémon' }).click();
+    await expect(page).toHaveURL(currentUrl);
+    await header.getByRole('button', { name: 'open navigation menu' }).click();
+    await page.getByRole('link', { name: 'Showcase', exact: true }).click();
+    await expect(page).toHaveURL(currentUrl);
 });
 
 test('mobile showcase stacks navigation and keeps moves controls within the viewport', async ({ page }) => {

@@ -3,6 +3,23 @@ import { getPokemonSelector, mockShowcaseApi } from './common/showcase';
 
 test.beforeEach(async ({ page }) => { await mockShowcaseApi(page); });
 
+test('catalog menu links preserve selections on trailing-slash routes', async ({ page }) => {
+    for (const [path, name, heading] of [
+        ['/showcase/abilities/?ability=overgrow', 'Abilities', 'Overgrow'],
+        ['/showcase/items/?item=oran-berry', 'Items', 'Oran Berry'],
+        ['/showcase/moves/?move=tackle', 'Moves', 'Tackle'],
+    ]) {
+        await page.goto(path);
+        await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
+        await expect(page).toHaveURL(path);
+        const currentUrl = page.url();
+        await page.locator('header').getByRole('link', { name: 'Showcase', exact: true }).hover();
+        await page.getByRole('navigation', { name: 'Showcase sections' })
+            .getByRole('link', { name, exact: true }).click();
+        await expect(page).toHaveURL(currentUrl);
+    }
+});
+
 for (const theme of ['light', 'dark']) {
     test(`catalog cards match Pokémon cards in ${theme} mode`, async ({ page }) => {
         await page.goto('/showcase?pokemon=bulbasaur');
