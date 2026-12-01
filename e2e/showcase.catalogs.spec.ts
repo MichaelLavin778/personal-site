@@ -145,7 +145,10 @@ test('Items deep links show English descriptions, sprites, and wild holders afte
     await expect(main.locator('img')).toHaveAttribute('src', /\/items\/oran-berry\.png$/);
     await expect(main.getByText('Category: Medicine')).toBeVisible();
     await expect(main.getByText('Fling power: 10')).toBeVisible();
-    await expect(main.getByText('oran-berry has a fixture effect.\nSecond line.', { exact: true })).toBeVisible();
+    await expect(main.getByText(
+        'Used in battle: Catches a wild Pokémon without fail.\n\nIf used in a trainer battle, nothing happens and the ball is lost.',
+        { exact: true }
+    )).toBeVisible();
     await expect(main).not.toContainText('French');
     await expect(main.getByRole('link', { name: 'Pikachu', exact: true })).toHaveCount(1);
     await main.getByRole('button', { name: 'Next Item: Miracle Seed' }).click();
