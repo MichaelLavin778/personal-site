@@ -485,7 +485,7 @@ const makeItem = (name: string) => ({
     sprites: { default: `${ASSET_ROOT}/items/${name}.png` },
     effect_entries: [
         { effect: 'French effect', short_effect: 'French short effect', language: apiItem('language', 'fr') },
-        { effect: `${name} has a fixture effect.\fSecond line.`, short_effect: `${name} has a fixture short effect.`, language: apiItem('language', 'en') },
+        { effect: 'Used in battle\n:   Catches a wild Pokémon without fail.\n\n    If used in a trainer battle, nothing happens and the ball is lost.', short_effect: `${name} has a fixture short effect.`, language: apiItem('language', 'en') },
     ],
     flavor_text_entries: [
         { text: 'French flavor text', language: apiItem('language', 'fr') },

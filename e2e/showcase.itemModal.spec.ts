@@ -29,7 +29,7 @@ test('held items open with keyboard, show English details, and navigate using ca
     const dialog = page.getByRole('dialog');
     await expectSearchParam(page, 'item', 'oran-berry');
     await expect(dialog.getByText('oran-berry has a fixture short effect.', { exact: true })).toBeVisible();
-    await expect(dialog.getByText('oran-berry has a fixture effect.\nSecond line.', { exact: true })).toBeVisible();
+    await expect(dialog.getByText('Used in battle: Catches a wild Pokémon without fail.\n\nIf used in a trainer battle, nothing happens and the ball is lost.', { exact: true })).toBeVisible();
     await expect(dialog.getByText('oran-berry has fixture flavor text.', { exact: true })).toBeVisible();
     await expect(dialog.locator('img')).toHaveAttribute('src', /\/items\/oran-berry\.png$/);
     await expect(dialog).not.toContainText('French');
