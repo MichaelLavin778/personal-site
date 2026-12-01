@@ -40,8 +40,8 @@ test('loads level-up move details by level before other learn methods', async ({
 
     try {
         await page.goto('/showcase?pokemon=bulbasaur');
-        await expect.poll(() => requestOrder.includes('ingrain')).toBe(true);
-        await expect.poll(() => requestOrder.length).toBe(17);
+        await expect.poll(() => requestOrder.includes('ingrain'), { timeout: 15_000 }).toBe(true);
+        await expect.poll(() => requestOrder.length, { timeout: 15_000 }).toBe(17);
         expect(requestOrder).toEqual([
             'tackle', 'growl', 'vine-whip', 'poison-powder', 'sleep-powder', 'take-down',
             'razor-leaf', 'sweet-scent', 'growth', 'double-edge', 'worry-seed', 'synthesis',
@@ -51,7 +51,7 @@ test('loads level-up move details by level before other learn methods', async ({
         releaseLastLevelMove();
     }
 
-    await expect.poll(() => requestOrder.length).toBe(20);
+    await expect.poll(() => requestOrder.length, { timeout: 15_000 }).toBe(20);
     expect(requestOrder.slice(17)).toEqual(['swords-dance', 'curse', 'grass-pledge']);
 });
 

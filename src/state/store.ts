@@ -22,7 +22,13 @@ const store = configureStore({
 		pokemon: pokemonRootReducer,
 		[resourceLists.reducerPath]: resourceLists.reducer,
 	},
-	middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(resourceLists.middleware),
+	middleware: (getDefaultMiddleware) => getDefaultMiddleware({
+		serializableCheck: {
+			// Move details come directly from JSON; repeatedly traversing the growing cache slows development loading.
+			ignoredActions: ['moves/partialUpdateBatch'],
+			ignoredPaths: ['pokemon.moves.byName'],
+		},
+	}).concat(resourceLists.middleware),
 	devTools: false,
 })
 
