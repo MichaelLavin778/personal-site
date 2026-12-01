@@ -154,6 +154,26 @@ test('Items deep links show English descriptions, sprites, and wild holders afte
     await expect(page).toHaveURL('/showcase/items?item=oran-berry');
 });
 
+test('duplicate item names from the API appear once in the catalog selector', async ({ page }) => {
+    const duplicateKeyWarnings: string[] = [];
+    page.on('console', message => {
+        if (message.text().includes('same key')) duplicateKeyWarnings.push(message.text());
+    });
+    await page.route('https://pokeapi.co/api/v2/item?*', route => route.fulfill({
+        json: { results: [
+            { name: 'oran-berry', url: 'https://pokeapi.co/api/v2/item/oran-berry/' },
+            { name: 'roseli-berry', url: 'https://pokeapi.co/api/v2/item/723/' },
+            { name: 'roseli-berry', url: 'https://pokeapi.co/api/v2/item/2279/' },
+        ] },
+    }));
+
+    await page.goto('/showcase/items?item=oran-berry');
+    const selector = page.getByRole('combobox', { name: 'Item' });
+    await selector.click();
+    await expect(page.getByRole('option', { name: 'Roseli Berry' })).toHaveCount(1);
+    expect(duplicateKeyWarnings).toHaveLength(0);
+});
+
 test('Moves can recover from an unknown link and show battle stats and learners', async ({ page }) => {
     await page.goto('/showcase/moves?move=unknown-move');
     await expect(page.getByRole('alert')).toContainText('Unknown move: unknown-move');

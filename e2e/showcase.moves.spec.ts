@@ -26,6 +26,35 @@ test('keeps the footer visible while move details and the total load', async ({ 
     await expect(page.locator('.MuiTablePagination-displayedRows')).toContainText('of');
 });
 
+test('loads level-up move details by level before other learn methods', async ({ page }) => {
+    await mockShowcaseApi(page);
+    const requestOrder: string[] = [];
+    let releaseLastLevelMove!: () => void;
+    const lastLevelMoveReady = new Promise<void>(resolve => { releaseLastLevelMove = resolve; });
+    await page.route('https://pokeapi.co/api/v2/move/**', async route => {
+        const moveName = new URL(route.request().url()).pathname.split('/').filter(Boolean).at(-1)!;
+        requestOrder.push(moveName);
+        if (moveName === 'ingrain') await lastLevelMoveReady;
+        await route.fallback();
+    });
+
+    try {
+        await page.goto('/showcase?pokemon=bulbasaur');
+        await expect.poll(() => requestOrder.includes('ingrain')).toBe(true);
+        await expect.poll(() => requestOrder.length).toBe(17);
+        expect(requestOrder).toEqual([
+            'tackle', 'growl', 'vine-whip', 'poison-powder', 'sleep-powder', 'take-down',
+            'razor-leaf', 'sweet-scent', 'growth', 'double-edge', 'worry-seed', 'synthesis',
+            'seed-bomb', 'energy-ball', 'leech-seed', 'petal-dance', 'ingrain',
+        ]);
+    } finally {
+        releaseLastLevelMove();
+    }
+
+    await expect.poll(() => requestOrder.length).toBe(20);
+    expect(requestOrder.slice(17)).toEqual(['swords-dance', 'curse', 'grass-pledge']);
+});
+
 test('moves table filters level, TM, egg, and tutor moves', async ({ page }) => {
     await openMockedShowcase(page);
     await waitForMoveRows(page);
@@ -53,6 +82,32 @@ test('moves table filters level, TM, egg, and tutor moves', async ({ page }) => 
 
     await level.click();
     await expect(level).toHaveAttribute('aria-pressed', 'true');
+    await expect(grid.getByLabel('Open move info for Tackle')).toBeVisible();
+});
+
+test('moves table clears the selected filter and sort', async ({ page }) => {
+    await openMockedShowcase(page);
+    await waitForMoveRows(page);
+
+    const grid = getMovesGrid(page);
+    const tm = page.getByRole('button', { name: 'TM', exact: true });
+    const clear = page.getByRole('button', { name: 'Refresh sorts and filters' });
+
+    await tm.click();
+    await expect(grid.getByLabel('Open move info for Swords Dance')).toBeVisible();
+    const moveHeader = grid.getByRole('columnheader', { name: 'Move' });
+    await moveHeader.click();
+    await expect(moveHeader).toHaveAttribute('aria-sort', 'ascending');
+    await clear.hover();
+    await expect(page.getByRole('tooltip')).toHaveText('Refresh sorts and filters');
+
+    await clear.click();
+
+    await expect(tm).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByRole('button', { name: 'Level', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(moveHeader).toHaveAttribute('aria-sort', 'none');
+    await expect(grid.getByRole('columnheader', { name: 'Lv.' })).toHaveAttribute('aria-sort', 'ascending');
+    await expect(clear).toBeDisabled();
     await expect(grid.getByLabel('Open move info for Tackle')).toBeVisible();
 });
 

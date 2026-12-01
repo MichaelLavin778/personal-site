@@ -23,7 +23,12 @@ export const resourceLists = createApi({
                 if (!Array.isArray(response.results) || !response.results.every(entry =>
                     entry && typeof entry.name === 'string' && typeof entry.url === 'string'))
                     throw new Error('Invalid PokéAPI resource list');
-                return response.results;
+                const seenNames = new Set<string>();
+                return response.results.filter(entry => {
+                    if (seenNames.has(entry.name)) return false;
+                    seenNames.add(entry.name);
+                    return true;
+                });
             },
         }),
     }),

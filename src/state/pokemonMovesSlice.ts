@@ -22,16 +22,20 @@ const fetchMove = async (url: string, signal?: AbortSignal): Promise<PokemonMove
     return move;
 };
 
+type MoveLoadGroups = { levelUp: string[]; remaining: string[] };
+
 // Batched partial updates (apply many partial updates in a single dispatch)
 const updateMovesBatch = createAction<PokemonMove[]>('moves/partialUpdateBatch')
 
 export const loadAllPokemonMoves = createAsyncThunk<
     void,
-    string[],
+    MoveLoadGroups,
     { rejectValue: string; state: RootState }
->('pokemon/movesAll', async (apis, thunkAPI) => {
+>('pokemon/movesAll', async ({ levelUp, remaining }, thunkAPI) => {
     const allMoves = selectAllMoves(thunkAPI.getState());
-    const apisToLoad = apis.filter((api) => {
+    const levelUpUrls = new Set(levelUp);
+    const orderedApis = [...levelUp, ...remaining];
+    const apisToLoad = orderedApis.filter((api) => {
         const moveName = getMoveNameFromApiUrl(api);
         if (!api || moveRequestsInFlight.has(api) || (moveName && allMoves[moveName])) return false;
 
@@ -39,6 +43,8 @@ export const loadAllPokemonMoves = createAsyncThunk<
         return true;
     });
     if (apisToLoad.length === 0) return;
+    const levelUpApis = apisToLoad.filter(api => levelUpUrls.has(api));
+    const remainingApis = apisToLoad.filter(api => !levelUpUrls.has(api));
 
     const limit = pLimit(5); // Limit to 5 concurrent requests
 
@@ -59,26 +65,23 @@ export const loadAllPokemonMoves = createAsyncThunk<
     // Periodic flush so we don't wait for the chunk size if network is slow
     const timer = setInterval(flushBuffer, flushIntervalMs);
 
+    const fetchBatch = (apis: string[]) => Promise.allSettled(apis.map((api) =>
+        limit(async () => {
+            const move = await fetchMove(api);
+            buffer.push(move);
+            if (buffer.length >= chunkSize) flushBuffer();
+        })
+    ));
+
     try {
-        // For each API, fetch and when the response comes back, parse it and
-        // push into the buffer. The buffer will be flushed periodically or
-        // once it reaches chunkSize.
-        const tasks = apisToLoad.map((api) =>
-            limit(async () => {
-                const move = await fetchMove(api);
-                // push into buffer for batched dispatch
-                buffer.push(move);
-                if (buffer.length >= chunkSize) flushBuffer();
-
-            })
-        )
-
-        // Let sibling requests finish after a failure so successful late
-        // responses are still stored and in-flight bookkeeping stays accurate.
-        const results = await Promise.allSettled(tasks);
+        const levelUpResults = await fetchBatch(levelUpApis);
         while (buffer.length > 0) flushBuffer();
 
-        const failedResult = results.find((result) => result.status === 'rejected');
+        const remainingResults = await fetchBatch(remainingApis);
+        while (buffer.length > 0) flushBuffer();
+
+        const failedResult = [...levelUpResults, ...remainingResults]
+            .find((result) => result.status === 'rejected');
         if (failedResult?.status === 'rejected') throw failedResult.reason;
     } catch (err: unknown) {
         const message = (err as Error)?.message ?? String(err);

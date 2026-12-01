@@ -156,6 +156,7 @@ test('mobile header uses drawer navigation and footer carousel controls', async 
 });
 
 test('mobile showcase stacks navigation and keeps moves controls within the viewport', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
     await openMockedShowcase(page, { pokemon: 'pikachu' });
     await waitForMoveRows(page);
 
@@ -184,6 +185,16 @@ test('mobile showcase stacks navigation and keeps moves controls within the view
         await expect(filter).toBeVisible();
         await expectWithinViewport(filter);
     }
+    const clearFilters = page.getByRole('button', { name: 'Refresh sorts and filters' });
+    await expect(clearFilters).toBeVisible();
+    await expectWithinViewport(clearFilters);
+    const clearBox = await clearFilters.boundingBox();
+    const tutorBox = await page.getByRole('button', { name: 'Tutor', exact: true }).boundingBox();
+    expect(clearBox).not.toBeNull();
+    expect(tutorBox).not.toBeNull();
+    expect(Math.abs(
+        clearBox!.y + clearBox!.height / 2 - (tutorBox!.y + tutorBox!.height / 2)
+    )).toBeLessThanOrEqual(1);
 
     await page.getByRole('button', { name: 'TM', exact: true }).click();
     await expect(grid.getByLabel('Open move info for Swords Dance')).toBeVisible();

@@ -107,8 +107,21 @@ const ShowcaseBody = () => {
 	// load pokemon's moves (more detailed)
 	useEffect(() => {
 		if (currentPokemonVariantId) {
-			const apis = (currentPokemonVariantMoves ?? []).map(m => m.move.url);
-			dispatch(loadAllPokemonMoves(apis));
+			const levelUpMoves: { url: string; level: number }[] = [];
+			const remainingMoves: string[] = [];
+
+			(currentPokemonVariantMoves ?? []).forEach(({ move, version_group_details }) => {
+				const latestDetails = version_group_details.at(-1);
+				if (latestDetails?.move_learn_method.name === 'level-up')
+					levelUpMoves.push({ url: move.url, level: latestDetails.level_learned_at });
+				else remainingMoves.push(move.url);
+			});
+
+			levelUpMoves.sort((a, b) => a.level - b.level);
+			dispatch(loadAllPokemonMoves({
+				levelUp: levelUpMoves.map(({ url }) => url),
+				remaining: remainingMoves,
+			}));
 		}
 	}, [currentPokemonVariantId, currentPokemonVariantMoves, dispatch]);
 

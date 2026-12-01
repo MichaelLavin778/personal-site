@@ -1,9 +1,12 @@
+import FilterAltOffIcon from '@mui/icons-material/FilterAltOff';
 import {
     Box,
+    IconButton,
     LinearProgress,
     Link,
     ToggleButton,
     ToggleButtonGroup,
+    Tooltip,
     Typography
 } from "@mui/material";
 import { DataGrid, type GridColDef, type GridComparatorFn, type GridSortModel } from '@mui/x-data-grid';
@@ -355,6 +358,16 @@ const Moves = ({ moves, loading, lefColBottom }: MovesProps) => {
         else setSortModel([]);
     };
 
+    const clearSortsAndFilters = () => {
+        setMoveTypeFilter(levelOption);
+        setSortModel([intialSort]);
+        setPaginationModel((prev) => ({ ...prev, page: 0 }));
+    };
+    const isDefaultSortAndFilters = moveTypeFilter?.value === levelOption.value &&
+        sortModel.length === 1 &&
+        sortModel[0].field === intialSort.field &&
+        sortModel[0].sort === intialSort.sort;
+
     const columnWidths = useMemo(() => computeMoveColumnWidths(tableRect.width), [tableRect.width]);
 
     const setMoveUrlParam = useCallback((row: MoveRow | null) => {
@@ -483,12 +496,18 @@ const Moves = ({ moves, loading, lefColBottom }: MovesProps) => {
                     onChange={handleMoveTypeFilter}
                     aria-label="move learned by filter"
                     fullWidth={true}
+                    sx={{ flex: '1 1 auto', minWidth: 0 }}
                 >
                     {buttonOptions.map((label) => (
                         <ToggleButton
                             key={label.label}
                             value={label.value}
-                            sx={{ lineHeight: 0.25, width: 70 }}
+                            sx={{
+                                lineHeight: 0.25,
+                                width: { xs: 56, sm: 70 },
+                                minWidth: 0,
+                                px: { xs: 0.25, sm: 1 },
+                            }}
                         >
                             {label.label}
                         </ToggleButton>
@@ -514,6 +533,20 @@ const Moves = ({ moves, loading, lefColBottom }: MovesProps) => {
                         />
                     </Box>
                 )}
+
+                <Tooltip title="Refresh sorts and filters">
+                    <span>
+                        <IconButton
+                            aria-label="Refresh sorts and filters"
+                            disabled={isDefaultSortAndFilters}
+                            onClick={clearSortsAndFilters}
+                            size="small"
+                            sx={{ flexShrink: 0 }}
+                        >
+                            <FilterAltOffIcon />
+                        </IconButton>
+                    </span>
+                </Tooltip>
             </Box>
 
             {/* Moves Table */}
