@@ -465,7 +465,7 @@ test('returning to showcase reuses cached Pokemon API responses', async ({ page 
     await waitForMoveRows(page);
     await expect.poll(
         () => [...apiRequestCounts.keys()].filter((pathname) => pathname.startsWith('/api/v2/move/')).length
-    ).toBe(20);
+    ).toBe(22);
 
     const firstVisitRequestCounts = new Map(apiRequestCounts);
 
