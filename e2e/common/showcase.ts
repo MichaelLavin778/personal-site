@@ -13,6 +13,7 @@ type MoveFixture = {
     type: string;
     damageClass: string;
     power: number | null;
+    machineItem?: string;
 };
 
 const apiItem = (resource: string, name: string) => ({
@@ -22,7 +23,7 @@ const apiItem = (resource: string, name: string) => ({
 
 const moveFixtures: MoveFixture[] = [
     { name: 'tackle', learnMethod: 'level-up', level: 1, type: 'normal', damageClass: 'physical', power: 40 },
-    { name: 'swords-dance', learnMethod: 'machine', level: 0, type: 'normal', damageClass: 'status', power: null },
+    { name: 'swords-dance', learnMethod: 'machine', level: 0, type: 'normal', damageClass: 'status', power: null, machineItem: 'tm100' },
     { name: 'curse', learnMethod: 'egg', level: 0, type: 'ghost', damageClass: 'status', power: null },
     { name: 'grass-pledge', learnMethod: 'tutor', level: 0, type: 'grass', damageClass: 'special', power: 80 },
     { name: 'growl', learnMethod: 'level-up', level: 3, type: 'normal', damageClass: 'status', power: null },
@@ -41,6 +42,8 @@ const moveFixtures: MoveFixture[] = [
     { name: 'leech-seed', learnMethod: 'level-up', level: 42, type: 'grass', damageClass: 'status', power: null },
     { name: 'petal-dance', learnMethod: 'level-up', level: 45, type: 'grass', damageClass: 'special', power: 120 },
     { name: 'ingrain', learnMethod: 'level-up', level: 48, type: 'grass', damageClass: 'status', power: null },
+    { name: 'protect', learnMethod: 'machine', level: 0, type: 'normal', damageClass: 'status', power: null, machineItem: 'tm20' },
+    { name: 'substitute', learnMethod: 'machine', level: 0, type: 'normal', damageClass: 'status', power: null, machineItem: 'hm03' },
 ];
 
 const pokemonNames = [
@@ -196,6 +199,7 @@ const pokemonMoves = moveFixtures.map((move) => ({
     version_group_details: [{
         level_learned_at: move.level,
         move_learn_method: apiItem('move-learn-method', move.learnMethod),
+        version_group: apiItem('version-group', 'scarlet-violet'),
     }],
 }));
 
@@ -447,6 +451,10 @@ const makeMove = (move: MoveFixture, index: number) => ({
         apiItem('pokemon', 'ivysaur'),
         apiItem('pokemon', 'pikachu-rock-star'),
     ],
+    machines: move.learnMethod === 'machine' ? [{
+        machine: apiItem('machine', String(index + 1)),
+        version_group: apiItem('version-group', 'scarlet-violet'),
+    }] : [],
     name: move.name,
     power: move.power,
     pp: 20,
@@ -607,6 +615,22 @@ export const mockShowcaseApi = async (
         const moveName = getResourceName(pathname, 'move');
         if (moveName && movesByName.has(moveName)) {
             await route.fulfill({ json: movesByName.get(moveName)! });
+            return;
+        }
+
+        const machineName = getResourceName(pathname, 'machine');
+        if (machineName) {
+            const machineMove = moveFixtures.find((move, index) =>
+                move.learnMethod === 'machine' && String(index + 1) === machineName
+            );
+            if (!machineMove?.machineItem) {
+                await route.fulfill({ json: {}, status: 404 });
+                return;
+            }
+            await route.fulfill({ json: {
+                item: apiItem('item', machineMove.machineItem),
+                version_group: apiItem('version-group', 'scarlet-violet'),
+            } });
             return;
         }
 

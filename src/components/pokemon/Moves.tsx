@@ -10,6 +10,7 @@ import {
     Typography
 } from "@mui/material";
 import { DataGrid, type GridColDef, type GridComparatorFn, type GridSortModel } from '@mui/x-data-grid';
+import pLimit from 'p-limit';
 import {
     type MouseEvent as ReactMouseEvent,
     useCallback,
@@ -60,23 +61,43 @@ const pwrAndAccSorter: GridComparatorFn = (v1: string, v2: string) => {
 };
 
 const learnSorter: GridComparatorFn = (v1: string, v2: string) => {
-    const parseVal = (v: string) => {
-        const n = Number(v);
-        if (isNaN(n)) return NaN;
-        return Number(n);
+    const parseValue = (value: string) => {
+        const number = Number(value);
+        if (Number.isFinite(number)) return { number, prefix: '' };
+        const match = /^([a-z]+)(\d+)$/i.exec(value);
+        return match
+            ? { number: Number(match[2]), prefix: match[1].toUpperCase() }
+            : null;
     };
 
-    const n1 = parseVal(v1);
-    const n2 = parseVal(v2);
-    const n1Finite = Number.isFinite(n1);
-    const n2Finite = Number.isFinite(n2);
+    const value1 = parseValue(v1);
+    const value2 = parseValue(v2);
 
-    // DESC by default looks better this way
-    if (n1Finite && n2Finite) return (n1 as number) - (n2 as number);
-    if (n1Finite && !n2Finite) return -1;
-    if (!n1Finite && n2Finite) return 1;
+    if (value1 && value2)
+        return value1.number - value2.number || value1.prefix.localeCompare(value2.prefix);
+    if (value1) return -1;
+    if (value2) return 1;
 
     return String(v1).localeCompare(String(v2));
+};
+
+const machineFetchLimit = pLimit(5);
+const machineLabelRequests = new Map<string, Promise<string>>();
+
+const fetchMachineLabel = (url: string): Promise<string> => {
+    let request = machineLabelRequests.get(url);
+    if (!request) {
+        request = machineFetchLimit(async () => {
+            const response = await fetch(url);
+            if (!response.ok) throw new Error(`Failed to fetch machine: ${response.status} ${response.statusText}`);
+            const machine: { item?: { name?: string } } = await response.json();
+            if (!machine.item?.name) throw new Error('Machine response did not include an item name');
+            return machine.item.name.toUpperCase();
+        });
+        machineLabelRequests.set(url, request);
+        request.catch(() => machineLabelRequests.delete(url));
+    }
+    return request;
 };
 
 const createData = (
@@ -88,7 +109,9 @@ const createData = (
     power: number | undefined,
     accuracy: number | undefined,
     effectEntries: EffectEntry[] | undefined,
-    url: string
+    url: string,
+    machineLabel?: string,
+    machineLabelError?: string
 ): MoveRow => {
     // learned by and learned at
     const vg = vgs?.at(-1);
@@ -98,7 +121,7 @@ const createData = (
             learned = `${vg?.level_learned_at || 0}`;
             break;
         case "machine":
-            learned = "TM";
+            learned = machineLabel ?? (machineLabelError ? "TM?" : "TM…");
             break;
         case "tutor":
             learned = "Tutor";
@@ -124,6 +147,7 @@ const createData = (
     return {
         id,
         learned,
+        learnedError: machineLabelError,
         name: nameLabel,
         rawName: name,
         url,
@@ -220,6 +244,50 @@ const Moves = ({ moves, loading, lefColBottom }: MovesProps) => {
         ])),
         [moves]
     );
+    const machineUrlsByMove = useMemo(() => {
+        const machineUrls = new Map<string, string>();
+        detailedMoves.forEach((move) => {
+            const versionGroup = pokemonMoveDetailsByName
+                .get(move.name)
+                ?.versionGroupDetails
+                .at(-1)
+                ?.version_group.name;
+            if (!versionGroup) return;
+            const machine = move.machines.find((entry) => entry.version_group.name === versionGroup);
+            if (machine?.machine.url) machineUrls.set(move.name, machine.machine.url);
+        });
+        return machineUrls;
+    }, [detailedMoves, pokemonMoveDetailsByName]);
+    const [machineLabels, setMachineLabels] = useState<Record<string, string>>({});
+    const [machineLabelErrors, setMachineLabelErrors] = useState<Record<string, string>>({});
+
+    useEffect(() => {
+        let cancelled = false;
+        const urls = [...new Set(machineUrlsByMove.values())];
+        urls.forEach((url) => {
+            void fetchMachineLabel(url).then(
+                (label) => {
+                    if (!cancelled) {
+                        setMachineLabels((previous) => ({ ...previous, [url]: label }));
+                        setMachineLabelErrors((previous) => {
+                            if (!(url in previous)) return previous;
+                            const next = { ...previous };
+                            delete next[url];
+                            return next;
+                        });
+                    }
+                },
+                (error: unknown) => {
+                    if (!cancelled) {
+                        const message = error instanceof Error ? error.message : String(error);
+                        setMachineLabelErrors((previous) => ({ ...previous, [url]: message }));
+                    }
+                }
+            );
+        });
+        return () => { cancelled = true; };
+    }, [machineUrlsByMove]);
+
     const allRows = useMemo(
         () => (detailedMoves)
             .filter((m) => pokemonMoveDetailsByName
@@ -228,6 +296,14 @@ const Moves = ({ moves, loading, lefColBottom }: MovesProps) => {
                 .at(-1))
             .map((m, i) => {
                 const pokemonMoveDetails = pokemonMoveDetailsByName.get(m.name);
+                const machineUrl = machineUrlsByMove.get(m.name);
+                const isMachineMove = pokemonMoveDetails?.versionGroupDetails.at(-1)?.move_learn_method.name === 'machine';
+                let machineLabelError: string | undefined;
+                if (isMachineMove) {
+                    machineLabelError = machineUrl
+                        ? machineLabelErrors[machineUrl]
+                        : 'No machine record for this version group';
+                }
                 return createData(
                     i,
                     pokemonMoveDetails?.versionGroupDetails,
@@ -237,10 +313,12 @@ const Moves = ({ moves, loading, lefColBottom }: MovesProps) => {
                     m.power,
                     m.accuracy,
                     m.effect_entries,
-                    pokemonMoveDetails?.url ?? ''
+                    pokemonMoveDetails?.url ?? '',
+                    machineUrl ? machineLabels[machineUrl] : undefined,
+                    machineLabelError
                 );
             }),
-        [detailedMoves, pokemonMoveDetailsByName]
+        [detailedMoves, machineLabelErrors, machineLabels, machineUrlsByMove, pokemonMoveDetailsByName]
     );
     const selectedMoveParam = useMemo(
         () => new URLSearchParams(location.search).get('move'),
@@ -352,9 +430,8 @@ const Moves = ({ moves, loading, lefColBottom }: MovesProps) => {
     ) => {
         const newOption = buttonOptions.find(opt => opt.value === newMoveTypeFilter) || null;
         setMoveTypeFilter(newOption);
-        if (newMoveTypeFilter === "level-up") setSortModel([intialSort]);
-        // TODO: look up TM numbers and then uncomment code below to default sort it
-        // else if (newMoveTypeFilter === "machine") setSortModel([intialSort]);
+        if (newMoveTypeFilter === "level-up" || newMoveTypeFilter === "machine")
+            setSortModel([intialSort]);
         else setSortModel([]);
     };
 
@@ -402,7 +479,13 @@ const Moves = ({ moves, loading, lefColBottom }: MovesProps) => {
             filterable: false,
             align: 'right',
             width: columnWidths.learned,
-            sortComparator: learnSorter
+            sortComparator: learnSorter,
+            renderCell: (params) => {
+                const row = params.row as MoveRow;
+                return row.learnedError
+                    ? <Tooltip title={`Unable to load machine number: ${row.learnedError}`}><span>{row.learned}</span></Tooltip>
+                    : row.learned;
+            }
         },
         {
             field: 'name',

@@ -29,8 +29,8 @@ export type PokemonHeldItem = {
 export type VersionGroupDetails = {
 	level_learned_at: number
 	move_learn_method: PokemonItemSimple
+	version_group: PokemonItemSimple
 	// order
-	// version_group
 }
 
 // Pokemon's Move - from /pokemon/{pokemon}.moves

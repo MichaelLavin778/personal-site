@@ -51,8 +51,10 @@ test('loads level-up move details by level before other learn methods', async ({
         releaseLastLevelMove();
     }
 
-    await expect.poll(() => requestOrder.length, { timeout: 15_000 }).toBe(20);
-    expect(requestOrder.slice(17)).toEqual(['swords-dance', 'curse', 'grass-pledge']);
+    await expect.poll(() => requestOrder.length, { timeout: 15_000 }).toBe(22);
+    expect(requestOrder.slice(17)).toEqual([
+        'swords-dance', 'curse', 'grass-pledge', 'protect', 'substitute',
+    ]);
 });
 
 test('moves table filters level, TM, egg, and tutor moves', async ({ page }) => {
@@ -70,7 +72,18 @@ test('moves table filters level, TM, egg, and tutor moves', async ({ page }) => 
 
     await tm.click();
     await expect(tm).toHaveAttribute('aria-pressed', 'true');
-    await expect(grid.getByLabel('Open move info for Swords Dance')).toBeVisible();
+    const machineRows = grid.locator('.MuiDataGrid-row');
+    await expect(machineRows.nth(0).getByLabel('Open move info for Substitute')).toBeVisible();
+    await expect(machineRows.nth(1).getByLabel('Open move info for Protect')).toBeVisible();
+    await expect(machineRows.nth(2).getByLabel('Open move info for Swords Dance')).toBeVisible();
+    await expect(grid.getByText('HM03', { exact: true })).toBeVisible();
+    await expect(grid.getByText('TM20', { exact: true })).toBeVisible();
+    await expect(grid.getByText('TM100', { exact: true })).toBeVisible();
+
+    await grid.getByRole('columnheader', { name: 'TM' }).click();
+    await expect(machineRows.nth(0).getByLabel('Open move info for Swords Dance')).toBeVisible();
+    await expect(machineRows.nth(1).getByLabel('Open move info for Protect')).toBeVisible();
+    await expect(machineRows.nth(2).getByLabel('Open move info for Substitute')).toBeVisible();
 
     await egg.click();
     await expect(egg).toHaveAttribute('aria-pressed', 'true');

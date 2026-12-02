@@ -37,6 +37,7 @@ import Type from "./Type";
 export type MoveRow = {
     id: number;
     learned: string;
+    learnedError?: string;
     name: string;
     rawName: string;
     url: string;
